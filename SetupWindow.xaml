@@ -1,0 +1,92 @@
+<Window x:Class="BlipSetup.SetupWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Blip Setup" WindowStyle="None" ResizeMode="NoResize" Width="656" Height="436"
+ Background="#131416" Foreground="#F4F5F6" WindowStartupLocation="CenterScreen"
+ FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True"
+ TextOptions.TextFormattingMode="Display" PreviewKeyDown="Key" Closing="ExitRequested">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Focusable" Value="True"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Foreground" Value="#BABEC4"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="FontSize" Value="14"/>
+   <Setter Property="Height" Value="42"/>
+   <Setter Property="Padding" Value="19,0"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="face" CornerRadius="7" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" RenderTransformOrigin=".5,.5">
+       <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
+       <Grid>
+        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+       </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="face" Property="Opacity" Value=".84"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="face" Property="BorderBrush" Value="#8B9095"/><Setter TargetName="face" Property="BorderThickness" Value="1"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="face" Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX=".965" ScaleY=".965"/></Setter.Value></Setter></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="face" Property="Opacity" Value=".5"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+ </Window.Resources>
+ <Border BorderThickness="1" BorderBrush="#34363A">
+  <Grid>
+   <Grid.RowDefinitions><RowDefinition Height="216"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+   <Grid Background="#08090A" ClipToBounds="True" MouseLeftButtonDown="Drag">
+    <Image x:Name="Lines" Stretch="Fill" Width="654" Height="216" RenderTransformOrigin=".5,.5">
+     <Image.RenderTransform><ScaleTransform x:Name="FieldScale"/></Image.RenderTransform>
+    </Image>
+    <Canvas x:Name="Mark" Width="114" Height="114" RenderTransformOrigin=".5,.5">
+     <Canvas.RenderTransform><ScaleTransform x:Name="Zoom"/></Canvas.RenderTransform>
+     <Canvas.Clip><RectangleGeometry x:Name="Reveal" Rect="0 0 114 114"/></Canvas.Clip>
+     <Canvas Width="128" Height="128">
+      <Canvas.RenderTransform><ScaleTransform ScaleX=".890625" ScaleY=".890625"/></Canvas.RenderTransform>
+      <Path Fill="#EFF1F4" Data="M6 0 H57 C76 0 87 9.1 87 24.4 C87 35.4 80.7 43.5 70.8 47.5 C83.8 50.1 91 58.4 91 71.3 C91 89.3 77.8 100 56.5 100 H5 Q0 100 0 95 V67 Q0 64 3 64 H49 C57.1 64 63 58.16 63 50 C63 41.84 57.1 36 49 36 H3 Q0 36 0 33 V5 Q0 0 6 0 Z">
+       <Path.RenderTransform><MatrixTransform Matrix="1 0 -.176327 1 30 14"/></Path.RenderTransform>
+      </Path>
+      <Ellipse x:Name="Dot1" Width="14.5" Height="14.5" Canvas.Left="21.25" Canvas.Top="56.75" Fill="#EFF1F4"/>
+      <Ellipse x:Name="Dot2" Width="14.5" Height="14.5" Canvas.Left="42.25" Canvas.Top="56.75" Fill="#EFF1F4"/>
+      <Ellipse x:Name="Dot3" Width="14.5" Height="14.5" Canvas.Left="63.25" Canvas.Top="56.75" Fill="#EFF1F4"/>
+     </Canvas>
+    </Canvas>
+    <Button x:Name="CloseButton" HorizontalAlignment="Right" VerticalAlignment="Top" Width="36" Height="34" Margin="8" Padding="0" Click="Cancel" AutomationProperties.Name="Close">
+     <Path Data="M0 0L10 10 M0 10L10 0" Stroke="#DFE0E2" StrokeThickness="1.35"/>
+    </Button>
+   </Grid>
+   <Border Height="1" Background="#282A2D" VerticalAlignment="Bottom"/>
+   <Grid Grid.Row="1" Margin="34,25,34,28">
+    <StackPanel x:Name="Copy">
+     <StackPanel.RenderTransform><TranslateTransform x:Name="Shift"/></StackPanel.RenderTransform>
+     <TextBlock x:Name="Heading" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="29" FontWeight="SemiBold" Text="Blip for Windows"/>
+     <TextBlock x:Name="Body" Margin="0,7,0,0" LineHeight="22" FontSize="15" Foreground="#B1B6BD" TextWrapping="Wrap" Text="Setup gets the latest models from made23/Blip on Hugging Face.&#10;Blip checks for updates when you open it."/>
+    </StackPanel>
+    <Grid VerticalAlignment="Bottom" Height="42">
+     <Grid x:Name="ProgressArea" Visibility="Collapsed" Margin="0,0,122,0">
+      <TextBlock x:Name="Phase" Foreground="#E0E3E6" FontSize="14" TextTrimming="CharacterEllipsis" Margin="0,0,70,0"/>
+      <TextBlock x:Name="Percent" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="15"/>
+      <Border Height="4" CornerRadius="2" Background="#303237" VerticalAlignment="Bottom" Margin="0,0,0,5">
+       <Border Background="#E7E9EC" CornerRadius="2">
+        <Border.RenderTransform><ScaleTransform x:Name="FillScale" ScaleX="0"/></Border.RenderTransform>
+       </Border>
+      </Border>
+     </Grid>
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="Back" Click="Cancel" Content="Cancel"/>
+      <Button x:Name="Primary" Click="Next" IsDefault="True" Foreground="#0E0F11" Background="#E1E4E8" Margin="10,0,0,0" MinWidth="145">
+       <StackPanel Orientation="Horizontal">
+        <TextBlock x:Name="ActionText" Text="Install Blip"/>
+        <Path x:Name="Arrow" Data="M0 6H14 M8 0L14 6L8 12" Margin="18,2,0,0" Stroke="#101112" StrokeThickness="1.6" VerticalAlignment="Center"/>
+       </StackPanel>
+      </Button>
+     </StackPanel>
+    </Grid>
+   </Grid>
+  </Grid>
+ </Border>
+</Window>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <OutputType>WinExe</OutputType>
+  <TargetFramework>net9.0-windows</TargetFramework>
+  <UseWPF>true</UseWPF>
+  <AssemblyName>Blip Setup Preview</AssemblyName>
+  <ApplicationIcon>Blip.ico</ApplicationIcon>
+  <DebugType>none</DebugType>
+ </PropertyGroup>
+</Project>
