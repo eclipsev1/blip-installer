@@ -107,7 +107,13 @@ static class RuntimeStore
                 Directory.Delete(path, true);
         }
         status?.Invoke("Checking made23/Blip", 0);
-        var head = await Client.GetFromJsonAsync<JsonElement>("https://huggingface.co/api/models/made23/Blip", token);
+        using var check = CancellationTokenSource.CreateLinkedTokenSource(token);
+        check.CancelAfter(TimeSpan.FromSeconds(4));
+        using var req = new HttpRequestMessage(HttpMethod.Get, "https://huggingface.co/api/models/made23/Blip");
+        req.Headers.CacheControl = new() { NoCache = true };
+        using var response = await Client.SendAsync(req, check.Token);
+        response.EnsureSuccessStatusCode();
+        var head = await response.Content.ReadFromJsonAsync<JsonElement>(check.Token);
         var id = head.GetProperty("sha").GetString();
         if (!Valid(id)) throw new InvalidDataException("Invalid revision.");
         var dir = VersionDir(id);
@@ -225,17 +231,20 @@ static class RuntimeStore
             dialog.ShowDialog();
             return dialog.OpenRequested ? installed : null;
         }
-        // Running sessions stay pinned. New files are used on the next launch.
-        _ = Task.Run(async () =>
+        // Resolve the engine before any SDK assemblies are loaded.
+        var log = Path.Combine(Root, "update.log");
+        try
         {
-            try
-            {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-                var next = await Refresh(null, timeout.Token);
-                File.WriteAllText(Path.Combine(Root, "update.log"), next == installed ? "Up to date" : "Update ready. Restart Blip.");
-            }
-            catch (Exception e) { try { File.WriteAllText(Path.Combine(Root, "update.log"), e.Message); } catch { } }
-        });
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            var latest = Task.Run(() => Refresh(null, timeout.Token)).GetAwaiter().GetResult();
+            var changed = latest != installed;
+            installed = latest;
+            File.WriteAllText(log, changed ? "Updated to " + Path.GetFileName(latest) : "Up to date");
+        }
+        catch (Exception e)
+        {
+            try { File.WriteAllText(log, "Using installed version. " + e.Message); } catch { }
+        }
         return installed;
     }
 }

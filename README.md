@@ -28,7 +28,7 @@ I'd use Solid for passwords and keys. Detection can miss things. Check the outpu
 
 Export looks 0.5 seconds ahead. The preview labels original playback, the masked first frame and the saved MP4. Blip copies the original audio. If MP4 can't carry that audio format, the export stops.
 
-Videos and captures stay on your PC. Blip checks Hugging Face on launch and verifies file sizes and SHA-256 hashes against the manifest for that revision. New engine and model files kick in next launch. After setup you can work offline.
+Videos and captures stay on your PC. Blip checks Hugging Face on launch and verifies file sizes and SHA-256 hashes against the manifest for that revision. Each time you open Blip, it downloads changed engine and model files and uses them right away. If the check fails, Blip uses the last verified copy. After setup you can work offline.
 
 For a new Companion UI build, close Blip and run the latest installer again.
 
