@@ -6,7 +6,7 @@
   <UseWPF>true</UseWPF>
   <UseWindowsForms>true</UseWindowsForms>
   <AssemblyName>Blip Companion</AssemblyName>
-  <Version>0.2.1</Version>
+  <Version>0.2.2</Version>
   <ApplicationIcon>Blip.ico</ApplicationIcon>
   <DebugType>none</DebugType>
   <DefineConstants Condition="'$(CheckUI)'=='true'">$(DefineConstants);CHECKUI</DefineConstants>
