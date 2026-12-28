@@ -6,11 +6,10 @@
   <UseWPF>true</UseWPF>
   <UseWindowsForms>true</UseWindowsForms>
   <AssemblyName>Blip Companion</AssemblyName>
-  <Version>0.2.8</Version>
+  <Version>0.2.9</Version>
   <ApplicationIcon>Blip.ico</ApplicationIcon>
   <ApplicationManifest>app.manifest</ApplicationManifest>
   <DebugType>none</DebugType>
-  <!-- PerMonitorV2 stays in app.manifest for the overlay; WFO0003 is a WinForms-only suggestion. -->
   <NoWarn>$(NoWarn);WFO0003</NoWarn>
   <DefineConstants Condition="'$(CheckUI)'=='true'">$(DefineConstants);CHECKUI</DefineConstants>
  </PropertyGroup>

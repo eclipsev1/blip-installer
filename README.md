@@ -2,7 +2,7 @@
 
 [Download the installer](https://github.com/eclipsev1/blip-installer/releases/latest/download/BlipSetup.exe) · [Browse the app](Companion/) · [Edit the layout](Companion/index.html) · [Download source](https://github.com/eclipsev1/blip-installer/archive/refs/heads/main.zip)
 
-Drop in a video, pick what to hide, export an MP4. Or pick a window and share the protected preview while you're live.
+Drop in a video, pick what to hide, export an MP4. Video files only: no desktop overlay and no live screen capture.
 
 The Windows app and installer are **open source** under [Apache 2.0](LICENSE). The Blip model is **open weights** on [Hugging Face](https://huggingface.co/made23/Blip). The app uses the compiled Blip SDK. The SDK internals, model weights and training code live outside this repo.
 
@@ -16,11 +16,13 @@ Setup gets the engine and models from [made23/Blip](https://huggingface.co/made2
 
 The Windows build is unsigned. You can check the SHA-256 on the release or build it yourself.
 
-## If you're streaming
+## What this build does
 
-Pick **Live**, choose a window or display, then start protection. Blip draws the masked patches directly over the real screen in a click-through overlay and minimizes the preview window to the tray, so Discord screen share, OBS display capture, recorders and any other screen capture see your real desktop with the sensitive areas covered directly (no need to share the Blip window; use the tray icon to open Blip or stop protection). **Run headless** launches a separate headless Blip process: video exports run BlipCli in the background; live starts a separate headless screen-protection process that keeps running if you close the normal Blip window.
+Blip Companion masks **video files**: drop in a video, pick what to hide, and export a protected MP4. It does not draw anything on your desktop and does not capture or mask the live screen. The earlier direct screen overlay / live screen protection and headless live capture were removed in version 0.2.9 because they were slow and could blur unrelated desktop text.
 
-The covers are drawn over the display, so share the whole screen (or use OBS display capture) to include them; sharing a single other app window directly does not include the separate overlay. Instant processes the current frame. Extra Safe waits 0.3 seconds so Blip can check the next few frames too.
+For live screen recordings, use a recorder that passes each captured frame through Blip before encoding (for example SnapRec with its bundled `BlipPipe.exe` and Blip engine). Only the recorded/shared frames are masked; nothing is drawn over your desktop.
+
+Run headless exports a video with `BlipCli` and writes `<name>-blip.mp4` next to the input.
 
 I'd use Solid for passwords and keys. Detection can miss things. Check the output before you share it.
 
@@ -37,7 +39,6 @@ For the layout, start with [index.html](Companion/index.html). The markup, style
 | What you want to change | Where to look |
 | --- | --- |
 | Window and UI events | [App.cs](Companion/App.cs) |
-| Window picker and live preview | [Sources.cs](Companion/Sources.cs), [Live.cs](Companion/Live.cs) |
 | Playback, masking and export | [Player.cs](Companion/Player.cs), [Media.cs](Companion/Media.cs) |
 | PowerShell commands | [Commands.cs](Companion/Commands.cs) |
 | Installer layout and animations | [SetupWindow.xaml](SetupWindow.xaml), [SetupWindow.xaml.cs](SetupWindow.xaml.cs) |
@@ -50,9 +51,9 @@ Install the .NET 9 SDK on Windows. From PowerShell in the repo folder, run `./bu
 * Run `& './bin/release-x64/Blip Companion.exe'` to try your changes directly.
 * Run `./bin/BlipSetup.exe` to install your build.
 
-Run `./test.ps1` with FFmpeg on PATH in a Windows desktop session. It makes a four-second test video and a test window, then checks the picker, export, audio, playback, cancellation and live capture.
+Run `./test.ps1` with FFmpeg on PATH in a Windows desktop session. It makes a four-second test video and a test window, then checks the export flow, audio, playback and maximize refusal.
 
-**Run headless** launches a separate headless process using your current filters: video exports run BlipCli and write `<name>-blip.mp4` next to the input, and live starts a standalone screen-protection process that keeps running if you close the normal Blip window.
+**Run headless** launches `BlipCli` with your current filters and writes `<name>-blip.mp4` next to the input video.
 
 ## Files
 
