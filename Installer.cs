@@ -19,7 +19,7 @@ static class Installer
     static readonly string Target = Path.Combine(Home, Product + ".exe");
     static readonly string Link = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), Product + ".lnk");
     static readonly string DesktopLink = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Product + ".lnk");
-    static bool IsInstalledCopy => string.Equals(Environment.ProcessPath, Target, StringComparison.OrdinalIgnoreCase);
+    internal static bool IsInstalledCopy => string.Equals(Environment.ProcessPath, Target, StringComparison.OrdinalIgnoreCase);
 
     public static bool Dispatch(string[] args)
     {

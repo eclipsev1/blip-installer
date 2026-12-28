@@ -27,6 +27,7 @@ static class Boot
         try
         {
             if (Installer.Dispatch(args)) return;
+            if (args.Length == 0 && Installer.IsInstalledCopy && CompanionUpdater.TryUpdateAndRestart(Environment.ProcessPath!)) return;
             Engine = RuntimeStore.Prepare();
             if (Engine == null) return;
         }
