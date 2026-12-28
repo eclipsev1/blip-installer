@@ -1,8 +1,10 @@
-# Blip for Windows
+# Blip Companion for Windows
 
-[Download BlipSetup.exe](https://github.com/eclipsev1/blip-installer/releases/latest/download/BlipSetup.exe)
+[Download the installer](https://github.com/eclipsev1/blip-installer/releases/latest/download/BlipSetup.exe) · [Browse the app](Companion/) · [Edit the layout](Companion/index.html) · [Download source](https://github.com/eclipsev1/blip-installer/archive/refs/heads/main.zip)
 
 Drop in a video, pick what to hide, export an MP4. Or pick a window and share the protected preview while you're live.
+
+The Windows app and installer are **open source** under [Apache 2.0](LICENSE). The Blip model is **open weights** on [Hugging Face](https://huggingface.co/made23/Blip). The app uses the compiled Blip SDK. The SDK internals, model weights and training code live outside this repo.
 
 ![Blip Companion](companion.jpg)
 
@@ -30,9 +32,25 @@ Videos and captures stay on your PC. Blip checks Hugging Face on launch and veri
 
 For a new Companion UI build, close Blip and run the latest installer again.
 
-## Building it
+## Want to change the app?
 
-Install the .NET 9 SDK. From PowerShell, run `./build.ps1`. The build fetches a pinned copy of the SDK assembly and checks its hash. The installer lands in `bin/BlipSetup.exe`.
+For the layout, start with [index.html](Companion/index.html). The markup, styles and animations are all in that file. The C# app loads it in WebView2. Rebuild after editing it.
+
+| What you want to change | Where to look |
+| --- | --- |
+| Window and UI events | [App.cs](Companion/App.cs) |
+| Window picker and live preview | [Sources.cs](Companion/Sources.cs), [Live.cs](Companion/Live.cs) |
+| Playback, masking and export | [Player.cs](Companion/Player.cs), [Media.cs](Companion/Media.cs) |
+| PowerShell commands | [Commands.cs](Companion/Commands.cs) |
+| Installer layout and animations | [SetupWindow.xaml](SetupWindow.xaml), [SetupWindow.xaml.cs](SetupWindow.xaml.cs) |
+| Install, uninstall and updates | [Installer.cs](Installer.cs), [RuntimeStore.cs](Companion/RuntimeStore.cs) |
+
+## Build it
+
+Install the .NET 9 SDK on Windows. From PowerShell in the repo folder, run `./build.ps1`. The build fetches a pinned copy of `Made23.Blip.dll` and checks its hash.
+
+* Run `& './bin/release-x64/Blip Companion.exe'` to try your changes directly.
+* Run `./bin/BlipSetup.exe` to install your build.
 
 Run `./test.ps1` with FFmpeg on PATH in a Windows desktop session. It makes a four-second test video and a test window, then checks the picker, export, audio, playback, cancellation and live capture.
 
@@ -44,4 +62,4 @@ Run `./test.ps1` with FFmpeg on PATH in a Windows desktop session. It makes a fo
 * Engine, models, update log and optional FFmpeg in `%LOCALAPPDATA%\Made23.Blip\Companion`
 * Uninstall through Windows Settings. Your exports and cached models stay put.
 
-Apache 2.0 for this repo. Third-party runtimes and downloads keep their own licenses.
+Third-party runtimes and downloads keep their own licenses.
