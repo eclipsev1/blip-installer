@@ -1,10 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup>
   <OutputType>WinExe</OutputType>
-  <TargetFramework>net9.0-windows</TargetFramework>
+  <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+  <PlatformTarget>x64</PlatformTarget>
   <UseWPF>true</UseWPF>
-  <AssemblyName>Blip Setup Preview</AssemblyName>
+  <UseWindowsForms>true</UseWindowsForms>
+  <AssemblyName>Blip Companion</AssemblyName>
+  <Version>0.2.0</Version>
   <ApplicationIcon>Blip.ico</ApplicationIcon>
   <DebugType>none</DebugType>
+  <DefineConstants Condition="'$(CheckUI)'=='true'">$(DefineConstants);CHECKUI</DefineConstants>
  </PropertyGroup>
+ <ItemGroup>
+  <Compile Remove="Preview.cs" />
+  <Reference Include="Made23.Blip"><HintPath>obj/sdk/Made23.Blip.dll</HintPath><Private>false</Private></Reference>
+  <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50"/>
+  <EmbeddedResource Include="Companion/index.html" LogicalName="index.html"/>
+ </ItemGroup>
 </Project>
