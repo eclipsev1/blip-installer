@@ -262,8 +262,11 @@ H 3 Q 0 36 0 33 V 5 Q 0 0 6 0 Z"/>
 </defs></svg>
 <header>
 <div class="brand"><svg><use href="#mark"/></svg>Blip</div>
-<div></div>
-<div class="tools"><button id="copy" title="Export with headless BlipCli" aria-label="Export with headless BlipCli"><svg viewBox="0 0 18 18"><path d="m2 3 6 6-6 6m8 0h6"/></svg><span>Run headless</span></button><i></i>
+<div id="modes" class="segment" role="group" aria-label="Mode">
+<button aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M10 14V2M5 7l5-5 5 5M2 13v5h16v-5"/></svg>Export</button>
+<button aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M4 3q-7 7 0 14m12 0q7-7 0-14m-9 3q-4 4 0 8m6 0q4-4 0-8"/><circle fill="currentColor" cx="10" cy="10" r="1"/></svg>Live</button>
+</div>
+<div class="tools"><button id="copy" title="Launch headless Blip" aria-label="Launch headless Blip"><svg viewBox="0 0 18 18"><path d="m2 3 6 6-6 6m8 0h6"/></svg><span>Run headless</span></button><i></i>
 <button id="min" aria-label="Minimize"><svg viewBox="0 0 20 20"><path d="M3 10h14"/></svg></button>
 <button id="close" aria-label="Close"><svg viewBox="0 0 20 20"><path d="M3 3l14 14M3 17 17 3"/></svg></button></div>
 </header>
@@ -275,6 +278,16 @@ H 3 Q 0 36 0 33 V 5 Q 0 0 6 0 Z"/>
 <h1>Drop your video here</h1>
 <button id="browse"><svg viewBox="0 0 20 20"><path d="M1 16V3h6l2 2h8v3M1 16l2-8h16l-2 8z"/></svg><span>Browse files</span></button>
 </div>
+<section id="chooser" hidden>
+ <div class="row"><h2>Choose what to share</h2><button id="refresh" title="Refresh sources" aria-label="Refresh sources"><svg viewBox="0 0 24 24"><path d="M21 5v6h-6M3 19v-6h6M21 11a9 9 0 0 0-16-5M3 13a9 9 0 0 0 16 5"/></svg></button></div>
+ <div id="tabs" role="group" aria-label="Source type">
+ <button aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="15" rx="2"/><path d="M2 10h20"/></svg>Windows</button>
+ <button aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10"/></svg>Displays</button>
+ </div>
+ <label id="find"><svg viewBox="0 0 20 20"><circle cx="8" cy="8" r="5.8"/><path d="m12.5 12.5 5 5"/></svg><input id="search" type="search" maxlength="128" placeholder="Find a window" aria-label="Filter windows" autocomplete="off" spellcheck="false"></label>
+ <div id="sources" role="group" aria-label="Available sources"></div>
+</section>
+<div id="pending" hidden><svg><use href="#mark"/></svg><span role="status"></span><button id="again">Choose source</button></div>
 <div id="screen" hidden><div id="player"><video id="video" playsinline preload="auto" hidden></video><canvas id="canvas"></canvas></div>
 <div id="bar" hidden><button id="play" aria-label="Play" title="Play"><svg viewBox="0 0 20 20"><path d="M5 3L17 10 5 17Z" fill="currentColor"/></svg></button><span id="readout">0:00</span><input id="timeline" type="range" min="0" max="1" step=".001" value="0" aria-label="Playback position"><span id="kind">Original</span><button id="still" title="View protected first frame" hidden>Masks</button></div><div class="row"><span id="filename"></span><button id="remove">Remove</button></div></div>
 <div id="scan" hidden></div><div id="tick" hidden><svg viewBox="0 0 24 24"><path d="m3 12 6 6L21 6"/></svg></div>
@@ -292,12 +305,17 @@ H 3 Q 0 36 0 33 V 5 Q 0 0 6 0 Z"/>
 </div></div>
 <div class="time">
 <div id="automatic"><h3>Export accuracy</h3>
-<div class="select"><svg viewBox="0 0 20 20"><path d="M2 7V3h4m8 0h4v4m0 6v4h-4m-8 0H2v-4m4-3 3 3 5-6"/></svg>Maximum</div></div></div>
+<div class="select"><svg viewBox="0 0 20 20"><path d="M2 7V3h4m8 0h4v4m0 6v4h-4m-8 0H2v-4m4-3 3 3 5-6"/></svg>Maximum</div></div>
+<div id="liveTime" hidden><h3>Timing</h3>
+<div class="segment" id="speed" role="group" aria-label="Live timing">
+<button aria-pressed="true">Instant</button><button aria-pressed="false">Extra Safe</button>
+</div></div></div>
 <button id="go"><svg viewBox="0 0 20 20"><path id="cta" d="M10 1v12M5 8l5 5 5-5M2 13v5h16v-5"/></svg><span>Export Blurred MP4</span></button>
 </section>
 </main>
 <script>
 const $=id=>document.getElementById(id), bridge=window.chrome?.webview;
+// Draw the same pair of engraved curves as the installer, once at startup.
 let lines='';
 for(let i=0;i<46;i++){
  const t=i/45,lift=14*Math.sin(t*Math.PI),v=39+134*Math.pow(Math.sin(t*Math.PI),1.3);
@@ -312,8 +330,8 @@ const cats=[
  ['QR codes','M2 2h7v7H2zM15 2h7v7h-7zM2 15h7v7H2zM15 15h3v3h4M15 22h1m5 0h1m0-7v.5'],
  ['Street signs & addresses','M12 22C-12 -4 36 -4 12 22Zm0-16a3 3 0 1 0 .01 0Z']
 ];
-let style=0,flags=cats.map(()=>true),busy=false,loaded=false,notifyTimer,rev=0;
-const tell=(name,extra={})=>bridge?.postMessage({name,style,flags,delay:500,...extra});
+let live=false,safe=false,style=0,flags=cats.map(()=>true),busy=false,loaded=false,notifyTimer,rev=0;
+const tell=(name,extra={})=>bridge?.postMessage({name,live,style,flags,delay:live?(safe?300:0):500,...extra});
 $('reveal').onclick=e=>{e.stopPropagation();tell('reveal')};
 $('dismiss').onclick=e=>{e.stopPropagation();$('result').hidden=true};
 function notice(s){clearTimeout(notifyTimer);$('notice').hidden=!s;$('notice').textContent=s;notifyTimer=setTimeout(()=>$('notice').hidden=true,4000)}
@@ -324,39 +342,101 @@ const controls=cats.map(([label,path],i)=>{
  b.onclick=()=>{flags[i]=!flags[i];sync()};$('options').append(b);return b
 });
 function seg(el,idx){el.style.setProperty('--i',idx);[...el.children].forEach((b,i)=>b.setAttribute('aria-pressed',idx===i))}
-let finished=false,originalSrc='',nowPlaying='',loadId=0;
+let items=[],selected='',displays=false,stopped=false;
 function updateStage(){
  $('screen').hidden=!loaded;
- $('edge').hidden=loaded;
+ $('edge').hidden=$('empty').hidden=live||loaded;
+ $('chooser').hidden=!live||loaded||busy||stopped;
+ $('pending').hidden=!live||loaded||!(busy||stopped);
+ $('pending').querySelector('span').textContent=busy?'Starting protection…':'Capture stopped';
+ $('again').hidden=busy;
 }
+function requestSources(){
+ $('search').value='';stopped=false;items=[];selected='';sync(false);
+ const hint=document.createElement('p');hint.textContent='Finding sources…';
+ $('sources').replaceChildren(hint);tell('sources')
+}
+function renderSources(){
+ const query=displays?'':$('search').value.trim().toLowerCase();
+ $('find').hidden=displays;
+ const list=$('sources'),rows=items.filter(it=>it.display===displays&&(!query||(it.name+' '+it.title).toLowerCase().includes(query)));
+ list.replaceChildren();list.classList.toggle('monitors',displays);
+ if(!rows.length){
+  const p=document.createElement('p');
+  p.textContent=query?'No matching windows':displays?'No displays found. Refresh to try again.':'Open or restore a window, then refresh.';
+  list.append(p)
+ }
+ for(const it of rows){
+  const b=document.createElement('button');b.setAttribute('aria-pressed','false');
+  const text=document.createElement('span'),title=document.createElement('b'),sub=document.createElement('small');
+  text.className='appText';title.textContent=it.name;
+  sub.textContent=displays?it.title+'  ·  '+it.width+' × '+it.height:it.title;
+  text.append(title);if(sub.textContent&&sub.textContent!==it.name)text.append(sub);
+  if(displays){
+   const diagram=document.createElement('span');diagram.className='diagram';
+   const ratio=it.width/it.height,scale=rows.length===1?Math.max(44,Math.min(334,177*ratio,list.clientWidth-78,(list.clientHeight-110)*ratio)):Math.min(93,58*ratio);
+   diagram.style.width=scale+'px';diagram.style.height=scale/ratio+'px';
+   diagram.innerHTML='<svg viewBox="0 0 654 216"><use href="#weave" width="654" height="216"/><use href="#mark" x="270" y="51" width="114" height="114"/></svg>';b.append(diagram)
+  }else if(it.icon){
+   const icon=document.createElement('img');icon.alt='';icon.src='data:image/png;base64,'+it.icon;b.append(icon);
+  }else{
+   const letter=document.createElement('span');letter.className='monogram';letter.textContent=it.name.slice(0,1).toUpperCase();b.append(letter)
+  }
+  const radio=document.createElement('i');radio.className='radio';
+  b.title=it.name+' · '+it.title;b.append(text,radio);b.onclick=()=>{
+   selected=it.id;
+   for(const button of list.children)button.setAttribute('aria-pressed',button===b);
+   sync(false)
+  };list.append(b)
+ }
+ list.scrollTop=0;
+}
+[...$('tabs').children].forEach((button,i)=>button.onclick=()=>{
+ if(displays===!!i)return;
+ displays=!!i;$('search').value='';selected='';seg($('tabs'),i);renderSources();sync(false)
+});
+$('search').oninput=()=>{selected='';renderSources();sync(false)};
+$('search').onkeydown=e=>{if(e.key==='Enter')$('sources').querySelector('button')?.click()};
+$('refresh').onclick=$('again').onclick=requestSources;
 function sync(send=true){
  updateStage();
- seg($('styles'),style);
+ document.body.classList.toggle('live',live);seg($('modes'),+live);seg($('styles'),style);
  controls.forEach((b,i)=>b.setAttribute('aria-checked',flags[i]));
  $('copy').disabled=!flags.some(Boolean);
  $('all').textContent=flags.every(Boolean)?'Deselect all':'Select all';
- $('cta').setAttribute('d',busy?'M3 3l14 14M3 17 17 3':'M10 1v12M5 8l5 5 5-5M2 13v5h16v-5');
- $('go').querySelector('span').textContent=busy?'Cancel':['Export Blurred MP4','Export Pixelated MP4','Export Masked MP4'][style];
- $('go').disabled=!busy&&!flags.some(Boolean);
+ $('automatic').hidden=live;$('liveTime').hidden=!live;
+ $('speed').classList.toggle('safe',safe);[...$('speed').children].forEach((b,i)=>b.setAttribute('aria-pressed',+safe===i));
+ $('cta').setAttribute('d',busy?'M3 3l14 14M3 17 17 3':live?'M4 3q-7 7 0 14m12 0q7-7 0-14m-9 3q-4 4 0 8m6 0q4-4 0-8M10 9v2':'M10 1v12M5 8l5 5 5-5M2 13v5h16v-5');
+ $('go').querySelector('span').textContent=busy?(live?'Stop live protection':'Cancel'):live?'Start live protection':['Export Blurred MP4','Export Pixelated MP4','Export Masked MP4'][style];
+ $('go').disabled=!busy&&(!flags.some(Boolean)||(live&&!selected));
  document.querySelector('h1').textContent=busy?'Scanning…':'Drop your video here';
  $('browse').hidden=busy;
- for(const k of ['styles','options','all','remove'])$(k).inert=busy;
- if(send){$('result').hidden=true;tell('change')}
+ for(const k of ['modes','styles','options','speed','all','remove'])$(k).inert=busy;
+ if(send){$('result').hidden=true;tell('change')};
 }
+[...$('modes').children].forEach((b,i)=>b.onclick=()=>{if(live===!!i)return;live=!!i;stopped=displays=false;items=[];selected='';seg($('tabs'),0);$('sources').replaceChildren();$('notice').hidden=true;preview(false);sync();if(live)requestSources()});
 [...$('styles').children].forEach((b,i)=>b.onclick=()=>{style=i;sync()});
 $('all').onclick=()=>{flags.fill(!flags.every(Boolean));sync()};
-$('stage').onclick=()=>{if(!busy&&!loaded){if(!bridge)return notice('Open Blip Companion to use the local engine.');tell('open')}};
+[...$('speed').children].forEach((b,i)=>b.onclick=()=>{safe=!!i;sync()});
+$('stage').onclick=()=>{if(!live&&!busy&&!loaded){if(!bridge)return notice('Open Blip Companion to use the local engine.');tell('open')}};
 $('copy').onclick=()=>tell('copy');$('close').onclick=()=>tell('close');$('min').onclick=()=>tell('min');
-$('go').onclick=()=>{if(!bridge)return notice('Open Blip Companion to use the local engine.');tell(busy?'stop':'run')};
+$('go').onclick=()=>{if(!bridge)return notice('Open Blip Companion to use the local engine.');if(!busy&&live&&!selected)return;tell(busy?'stop':'run',{source:selected})};
 $('remove').onclick=e=>{e.stopPropagation();tell('clear');preview(false)};
 function preview(v){loaded=v;$('stage').classList.toggle('withVideo',v);updateStage();if(!v){pauseClip();$('bar').hidden=true;waiting=null;rev++;$('canvas').width=1}}
-window.ondragover=e=>{e.preventDefault();$('stage').classList.toggle('drag',!busy);e.dataTransfer.dropEffect=busy?'none':'copy'};
+window.ondragover=e=>{e.preventDefault();$('stage').classList.toggle('drag',!busy&&!live);e.dataTransfer.dropEffect=busy||live?'none':'copy'};
 window.ondragleave=e=>{if(!e.relatedTarget)$('stage').classList.remove('drag')};
-window.ondrop=e=>{e.preventDefault();$('stage').classList.remove('drag');let f=e.dataTransfer.files[0];if(!busy&&f)bridge?.postMessageWithAdditionalObjects({name:'drop'},[f])};
+window.ondrop=e=>{e.preventDefault();$('stage').classList.remove('drag');let f=e.dataTransfer.files[0];if(!busy&&!live&&f)bridge?.postMessageWithAdditionalObjects({name:'drop'},[f])};
 window.onkeydown=e=>{if(e.key==='Escape'&&busy)tell('stop')};
+window.addEventListener('resize',()=>{
+ const monitor=$('sources').querySelector('button:only-child .diagram');
+ if(!monitor||!live||!displays||busy||loaded)return;
+ const list=$('sources'),it=items.find(row=>row.display),ratio=it.width/it.height;
+ const scale=Math.max(44,Math.min(334,177*ratio,list.clientWidth-78,(list.clientHeight-110)*ratio));
+ monitor.style.width=scale+'px';monitor.style.height=scale/ratio+'px'
+});
 const canvas=$('canvas'),ctx=canvas.getContext('2d',{alpha:false});
 const video=$('video'), timeline=$('timeline');
-let hasMask=false;
+let hasMask=false, finished=false, originalSrc='', nowPlaying='', loadId=0;
 function pauseClip(){video.pause();video.hidden=true;canvas.hidden=false}
 function clock(s){s=Math.floor(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function timeUpdate(){
@@ -382,9 +462,9 @@ function loadClip(url,isOutput){
  const id=++loadId;pauseClip();nowPlaying=url;finished=isOutput;
  if(!isOutput){originalSrc=url;hasMask=false}
  video.classList.toggle('output',finished);video.muted=false;
- video.onloadedmetadata=()=>{if(id===loadId){timeUpdate();$('bar').hidden=false}};
- video.onloadeddata=()=>{if(id===loadId){if(!loaded)preview(true);if(!hasMask||finished)showClip();playerState()}};
- video.onerror=()=>{if(id!==loadId)return;$('bar').hidden=true;pauseClip();if(isOutput)notice('Saved. Use Show in folder to open this MP4.')};
+ video.onloadedmetadata=()=>{if(id===loadId){timeUpdate();$('bar').hidden=live}};
+ video.onloadeddata=()=>{if(id===loadId&&!live){if(!loaded)preview(true);if(!hasMask||finished)showClip();playerState()}};
+ video.onerror=()=>{if(id!==loadId||live)return;$('bar').hidden=true;pauseClip();if(isOutput)notice('Saved. Use Show in folder to open this MP4.')};
  video.src=url;video.load();playerState()
 }
 $('play').onclick=()=>{if(video.paused){showClip();video.play().catch(()=>notice('Preview unavailable for this format.'))}else video.pause()};
@@ -413,23 +493,29 @@ async function paint(img){
 bridge?.addEventListener('message',({data:d})=>{
  switch(d.type){
  case 'launch':
-  flags=d.value.flags;style=d.value.style;
-  sync(false);break;
+  flags=d.value.flags;style=d.value.style;live=d.value.live;safe=d.value.delay===300;
+  sync(false);if(live)requestSources();break;
  case 'headless':$('copy').querySelector('span').textContent='Started';setTimeout(()=>$('copy').querySelector('span').textContent='Run headless',1150);break;
+ case 'sources':if(live&&!busy&&!stopped){items=d.value;renderSources()}break;
  case 'busy':
+  if(live&&d.value){items=[];selected='';$('search').value='';$('sources').replaceChildren()}
+  if(live&&!d.value)stopped=true;
   busy=d.value;sync(false);$('scan').hidden=$('phase').hidden=true;
-  if(busy){if(finished&&originalSrc)loadClip(originalSrc,false);video.pause();$('notice').hidden=$('tick').hidden=$('result').hidden=true;$('scan').style.left='0%'}break;
+  if(busy){if(!live&&finished&&originalSrc)loadClip(originalSrc,false);video.pause();$('notice').hidden=$('tick').hidden=$('result').hidden=true;$('scan').style.left='0%'}break;
  case 'phase':if(busy){if(loaded||nowPlaying){$('phase').textContent=d.value;$('phase').hidden=false}else{document.querySelector('h1').textContent=d.value}}break;
  case 'reset':nowPlaying='';++loadId;hasMask=finished=false;video.removeAttribute('src');video.load();video.onerror=null;waiting=null;preview(false);break;
  case 'notice':notice(d.value);break;
- case 'title':$('filename').textContent=d.value;break;
+ case 'title':$('filename').textContent=d.value;$('remove').hidden=live;break;
  case 'movie':loadClip(d.value.url,d.value.output);break;
  case 'picture':
-  if(finished&&originalSrc)loadClip(originalSrc,false);
-  hasMask=true;if(video.paused)still();
-  if(video.readyState>=1&&!video.error)$('bar').hidden=false;
+  if(live&&!busy)break;
+  if(!live){
+   if(finished&&originalSrc)loadClip(originalSrc,false);
+   hasMask=true;if(video.paused)still();
+   if(video.readyState>=1&&!video.error)$('bar').hidden=false;
+  }
   paint(d.value);break;
- case 'scanFrame':if(busy&&video.paused){pauseClip();$('kind').textContent='Export';paint(d.value)}break;
+ case 'scanFrame':if(busy&&!live&&video.paused){pauseClip();$('kind').textContent='Export';paint(d.value)}break;
  case 'progress':if(busy){$('phase').hidden=$('scan').hidden=false;$('phase').textContent='Exporting  '+d.value+'%';$('scan').style.left=d.value+'%';$('go').querySelector('span').textContent='Cancel export'}break;
  case 'done':$('filename').textContent=d.value;$('tick').hidden=$('result').hidden=false;$('result').querySelector('span').textContent='Saved  ·  '+d.value;setTimeout(()=>$('tick').hidden=true,1250);break;
  }

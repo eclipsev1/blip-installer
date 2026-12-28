@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Collections.Generic;
@@ -152,7 +152,7 @@ public partial class Main
 #endif
         return boxes;
     }
-    static Shot Regions(byte[] raw, int w, int h, List<Area> boxes, List<(Area rect, int cat)> tags)
+    static Shot Regions(byte[] raw, int w, int h, List<Area> boxes, List<(Area rect, int cat)> tags, bool tagsAsMasks = true)
     {
 
         var regions = new List<(Area, int)>();
@@ -165,7 +165,7 @@ public partial class Main
             if (type < 0 && area.Width > 24 && Math.Abs(area.Height - area.Width) < .09 * area.Width) type = 4;
             regions.Add((area, type));
         }
-        foreach (var item in tags)
+        if (tagsAsMasks) foreach (var item in tags)
         {
             if (item.cat == 4) continue;
             var zone = Area.Intersect(new Area(0, 0, w, h), Area.Inflate(item.rect, 4, 3));

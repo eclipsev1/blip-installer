@@ -6,7 +6,7 @@
   <UseWPF>true</UseWPF>
   <UseWindowsForms>true</UseWindowsForms>
   <AssemblyName>Blip Companion</AssemblyName>
-  <Version>0.2.9</Version>
+  <Version>0.3.0</Version>
   <ApplicationIcon>Blip.ico</ApplicationIcon>
   <ApplicationManifest>app.manifest</ApplicationManifest>
   <DebugType>none</DebugType>

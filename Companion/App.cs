@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -49,14 +49,14 @@ static class Boot
     }
     [MethodImpl(MethodImplOptions.NoInlining)] static void Launch(string[] args) { new Application().Run(new Main(args)); }
 }
-record BlipFilterOptions(bool[] Flags, int Style, int Delay);
+record BlipFilterOptions(bool[] Flags, int Style, int Delay, bool Live);
 public partial class Main : Window
 {
     readonly WebView2 web = new();
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h, int index, IntPtr value);
-    BlipFilterOptions filter = new(Enumerable.Repeat(true, 6).ToArray(), 0, 500);
-    bool[] on => filter.Flags; int style => filter.Style; int delay => filter.Delay; bool live => false;
+    BlipFilterOptions filter = new(Enumerable.Repeat(true, 6).ToArray(), 0, 500, false);
+    bool[] on => filter.Flags; int style => filter.Style; int delay => filter.Delay; bool live => filter.Live;
     string input; CancellationTokenSource operation;
     bool Locked => operation != null;
     static readonly string[] ids = { "secrets", "passwords", "financial", "personal", "qr", "street" };
@@ -64,6 +64,7 @@ public partial class Main : Window
     {
         var launch = args;
         headless = launch.Contains("--headless");
+        headlessLive = headless && launch.Contains("live");
         Title = "Blip"; Width = 1020; Height = 662; MinWidth = 810; MinHeight = 566; WindowStartupLocation = WindowStartupLocation.CenterScreen;
         WindowStyle = WindowStyle.None; WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(5), GlassFrameThickness = new Thickness(0), UseAeroCaptionButtons = false });
 #if !CHECKUI
@@ -71,6 +72,7 @@ public partial class Main : Window
 #endif
         if (args.Length == 0 || args[0] != "--verify-ui") args = Array.Empty<string>();
         if (args.Length > 0) { ShowInTaskbar = false; WindowStartupLocation = WindowStartupLocation.Manual; Left = -22000; Top = -22000; }
+        if (headlessLive) { ShowInTaskbar = false; WindowState = WindowState.Minimized; }
 #if CHECKUI
         if (args.Length > 0 && File.Exists("onscreen.flag"))
         {
@@ -83,6 +85,7 @@ public partial class Main : Window
         web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 10, 10, 10);
         var root = new Grid();
         root.Children.Add(web);
+        root.Children.Add(BuildLiveView());
         Content = root; web.CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Made23.Blip", headless ? "CompanionView-headless-" + Environment.ProcessId : "CompanionView") };
         // The window must never maximize from any UI, keyboard or OS path.
         SourceInitialized += (_, _) =>
@@ -110,6 +113,20 @@ public partial class Main : Window
         {
             try
             {
+                if (headlessLive)
+                {
+                    // Standalone screen-protection process: no WebView2, no preview UI to load.
+                    modelReady = Task.Run(() => { try { _ = Detector.Value; } catch (Exception) {/* reported when live starts */} });
+                    await ApplyCommand(launch);
+                    await modelReady;
+                    choices = Discover();
+                    var src = choices.Find(x => x.Device != null && x.Primary) ?? choices.Find(x => x.Device != null);
+                    if (src == null) throw new Exception("No display available for headless live protection.");
+                    await StartLive(src.Key);
+                    try { Close(); } catch { }
+                    try { Application.Current?.Shutdown(); } catch { }
+                    return;
+                }
                 await web.EnsureCoreWebView2Async();
                 var c = web.CoreWebView2;
                 c.Settings.AreDefaultContextMenusEnabled = false; c.Settings.AreDevToolsEnabled = false; c.Settings.IsZoomControlEnabled = false; c.Settings.AreBrowserAcceleratorKeysEnabled = false;
@@ -143,7 +160,7 @@ public partial class Main : Window
         };
     }
     Task modelReady = Task.CompletedTask;
-    readonly bool headless;
+    readonly bool headless, headlessLive;
     bool closeSoon, picking;
     string saved;
     string Pick(bool save)
@@ -172,7 +189,7 @@ public partial class Main : Window
     }
     void Post(string type, object value = null) { if (IsLoaded && web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type, value })); }
     void Say(string text) => Post("notice", text);
-    void Fail(Exception e) { if (commandExport) Environment.ExitCode = 1; if (operation?.IsCancellationRequested == true) return; var s = e.GetBaseException().Message; Say(s.Length > 148 ? "Unable to process video. Check the local SDK and FFmpeg." : s); }
+    void Fail(Exception e) { if ((commandExport || headless) && operation?.IsCancellationRequested != true) Environment.ExitCode = 1; if (operation?.IsCancellationRequested == true) return; var s = e.GetBaseException().Message; Say(s.Length > 148 ? "Unable to process video. Check the local SDK and FFmpeg." : s); }
     void EndJob() { operation?.Dispose(); operation = null; Post("busy", false); if (closeSoon) Close(); }
     static string EncodeJpeg(BitmapSource img)
     {
@@ -201,13 +218,16 @@ public partial class Main : Window
             if (Locked || picking) return;
             if (name == "change")
             {
-                filter = new(msg.GetProperty("flags").Deserialize<bool[]>(), msg.GetProperty("style").GetInt32(), 500);
-                if (first != null) { if (originalUri == null) LoadVideo(false); Post("title", Path.GetFileName(input)); Send(Photo(first, on, style)); }
+                if (live && !msg.GetProperty("live").GetBoolean()) { originalUri = null; ForgetSources(); }
+                filter = new(msg.GetProperty("flags").Deserialize<bool[]>(), msg.GetProperty("style").GetInt32(), msg.GetProperty("live").GetBoolean() ? (msg.GetProperty("delay").GetInt32() == 300 ? 300 : 0) : 500, msg.GetProperty("live").GetBoolean());
+                if (!live && first != null) { if (originalUri == null) LoadVideo(false); Post("title", Path.GetFileName(input)); Send(Photo(first, on, style)); }
                 return;
             }
             if (name == "clear") { first = null; input = null; originalUri = exportUri = null; return; }
-            if (name == "drop" && e.AdditionalObjects.FirstOrDefault() is CoreWebView2File f) { await Open(f.Path); return; }
+            if (name == "drop" && !live && e.AdditionalObjects.FirstOrDefault() is CoreWebView2File f) { await Open(f.Path); return; }
             if (name == "run" && !on.Any(v => v)) { Say("Choose what to hide."); return; }
+            if (name == "sources" && live) { await ListSources(); return; }
+            if (name == "run" && live) { await StartLive(msg.GetProperty("source").GetString()); return; }
             if (name == "open" || name == "run" && input == null)
             {
                 var path = await Choose(false);
