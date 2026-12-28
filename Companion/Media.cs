@@ -225,7 +225,7 @@ public partial class Main
     // Keep the full resolution input for detection. Hold only preview-sized pixels for delayed playback.
     static Shot PreviewShot(Shot shot, ConcurrentQueue<byte[]> pool)
     {
-        double scale = Math.Min(1, Math.Sqrt(1440d * 810 / (shot.W * shot.H)));
+        double scale = Math.Min(1, Math.Sqrt(1280d * 720 / (shot.W * shot.H)));
         int w = Math.Max(1, (int)(shot.W * scale)), h = Math.Max(1, (int)(shot.H * scale));
         if (!pool.TryDequeue(out var rgba) || rgba.Length != w * h * 4) rgba = GC.AllocateUninitializedArray<byte>(w * h * 4);
         var src = MemoryMarshal.Cast<byte, uint>(shot.Pixels);

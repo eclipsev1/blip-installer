@@ -93,6 +93,7 @@ public partial class Main
                     byte[] data = null;
                     Task<List<(Area rect, int cat)>> ocrTask = null;
                     List<(Area rect, int cat)> extra = null;
+                    var noTags = new List<(Area rect, int cat)>(0);
                     long nextOcr = 0;
                     // Windows OCR supplements the SDK. Only a split secrets/passwords policy needs a fresh classification every frame.
                     bool split = on[0] != on[1];
@@ -141,16 +142,19 @@ public partial class Main
                                     {
                                         extra = await ocrTask; ocrTask = null;
                                     }
-                                    if (ocrTask == null && (split || stamp >= nextOcr))
+                                    if (ocrTask == null && (stamp >= nextOcr || extra == null))
                                     {
                                         // ReadLabels copies into its own SoftwareBitmap before returning.
+                                        // Keep one OCR pass in flight; never block every live frame on it,
+                                        // even when secrets/passwords use separate toggles.
                                         ocrTask = ReadLabels(data, size.Width, size.Height); nextOcr = stamp + 120;
                                     }
                                     var boxes = Detect(data, size.Width, size.Height, opts);
-                                    if (extra == null || split) { extra = await ocrTask; ocrTask = null; }
+                                    if (extra == null && ocrTask != null) { extra = await ocrTask; ocrTask = null; }
+                                    var tags = extra ?? noTags;
                                     // Never use a stale label to unmask an SDK detection.
-                                    var shot = Regions(data, size.Width, size.Height, boxes, split ? extra : new());
-                                    if (!split) foreach (var (r, k) in extra)
+                                    var shot = Regions(data, size.Width, size.Height, boxes, split ? tags : noTags);
+                                    if (!split) foreach (var (r, k) in tags)
                                         {
                                             if (k == 4 || !on[k]) continue;
                                             var rect = Area.Intersect(new Area(0, 0, size.Width, size.Height), Area.Inflate(r, 4, 3));
@@ -190,7 +194,7 @@ public partial class Main
                             int outW = readyShot.W;
                             int outH = readyShot.H;
                             foreach (var r in masks) Mask(readyShot.Pixels, 4 * outW, r, style);
-                            await Dispatcher.InvokeAsync(() => { if (!ct.IsCancellationRequested) UpdateLiveFrame(readyShot.Pixels, outW, outH); });
+                            QueueLiveFrame(readyShot.Pixels, outW, outH);
                             pool.Enqueue(readyShot.Pixels);
                             if (ct.IsCancellationRequested) break;
                         }

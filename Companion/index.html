@@ -266,7 +266,7 @@ H 3 Q 0 36 0 33 V 5 Q 0 0 6 0 Z"/>
 <button aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M10 14V2M5 7l5-5 5 5M2 13v5h16v-5"/></svg>Export</button>
 <button aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M4 3q-7 7 0 14m12 0q7-7 0-14m-9 3q-4 4 0 8m6 0q4-4 0-8"/><circle fill="currentColor" cx="10" cy="10" r="1"/></svg>Live</button>
 </div>
-<div class="tools"><button id="copy" title="Copy PowerShell command" aria-label="Copy PowerShell command"><svg viewBox="0 0 18 18"><path d="m2 3 6 6-6 6m8 0h6"/></svg><span>Copy CLI</span></button><i></i>
+<div class="tools"><button id="copy" title="Copy headless command" aria-label="Copy headless command"><svg viewBox="0 0 18 18"><path d="m2 3 6 6-6 6m8 0h6"/></svg><span>Copy headless</span></button><i></i>
 <button id="min" aria-label="Minimize"><svg viewBox="0 0 20 20"><path d="M3 10h14"/></svg></button>
 <button id="close" aria-label="Close"><svg viewBox="0 0 20 20"><path d="M3 3l14 14M3 17 17 3"/></svg></button></div>
 </header>
@@ -495,7 +495,7 @@ bridge?.addEventListener('message',({data:d})=>{
  case 'launch':
   flags=d.value.flags;style=d.value.style;live=d.value.live;safe=d.value.delay===300;
   sync(false);if(live)requestSources();break;
- case 'copy':$('copy').querySelector('span').textContent='Copied';setTimeout(()=>$('copy').querySelector('span').textContent='Copy CLI',1150);break;
+ case 'copy':$('copy').querySelector('span').textContent='Copied';setTimeout(()=>$('copy').querySelector('span').textContent='Copy headless',1150);break;
  case 'sources':if(live&&!busy&&!stopped){items=d.value;renderSources()}break;
  case 'busy':
   if(live&&d.value){items=[];selected='';$('search').value='';$('sources').replaceChildren()}

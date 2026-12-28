@@ -22,7 +22,8 @@ static class RuntimeStore
     static readonly string[] Files = {
         "Made23.Blip.dll", "blip_text_fast.dll", "blip_pareto_core.dll",
         "Microsoft.ML.OnnxRuntime.dll", "System.Numerics.Tensors.dll",
-        "dml/DirectML.dll", "dml/onnxruntime_dml.dll", "LICENSE", "THIRD_PARTY_NOTICES.txt"
+        "dml/DirectML.dll", "dml/onnxruntime_dml.dll", "LICENSE", "THIRD_PARTY_NOTICES.txt",
+        "BlipCli.exe", "BlipCli.dll", "BlipCli.deps.json", "BlipCli.runtimeconfig.json"
     };
     record Entry(string rel, long bytes, string sha256);
     record Manifest(int schema_version, string app_name, Entry[] app_files, Entry[] models);

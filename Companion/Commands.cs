@@ -13,12 +13,24 @@ public partial class Main
     string CopyCommand()
     {
         static string Quote(string value) => "'" + value.Replace("'", "''") + "'";
-        var file = input ?? "input.mp4";
         var fields = string.Join(",", ids.Where((_, i) => on[i]));
-        var cmd = "& " + Quote(Environment.ProcessPath) + " --app ";
-        cmd += live ? "live" : "blur " + Quote(file) + " " + Quote(Path.ChangeExtension(file, null) + "-blip.mp4");
-        cmd += " --hide " + Quote(fields.Length > 0 ? fields : "none") + " --style " + styles[style];
-        if (live) cmd += delay == 300 ? " --safe" : " --instant";
+        if (live)
+        {
+            // Separate headless process: starts a protected full-display live view without the normal UI.
+            var liveCmd = "& " + Quote(Environment.ProcessPath) + " --app live --headless --hide " + Quote(fields.Length > 0 ? fields : "none") + " --style " + styles[style];
+            if (delay == 300) liveCmd += " --safe"; else liveCmd += " --instant";
+            return liveCmd;
+        }
+        var file = input ?? "input.mp4";
+        var output = Path.ChangeExtension(file, null) + "-blip.mp4";
+        var cli = Path.Combine(Boot.Engine ?? AppContext.BaseDirectory, "BlipCli.exe");
+        var hide = new System.Collections.Generic.List<string>();
+        if (on[0] || on[1]) hide.Add("secrets");
+        if (on[2]) hide.Add("financial");
+        if (on[3]) hide.Add("personal");
+        if (on[4]) hide.Add("qr");
+        if (on[5]) hide.Add("street");
+        var cmd = "& " + Quote(cli) + " video " + Quote(file) + " " + Quote(output) + " --hide " + Quote(string.Join(",", hide)) + " --style " + Quote(styles[style]);
         return cmd;
     }
 
@@ -34,6 +46,7 @@ public partial class Main
         {
             switch (args[i])
             {
+                case "--headless" when streaming: break;
                 case "--safe" when streaming: timing = 300; break;
                 case "--instant" when streaming: timing = 0; break;
                 case "--hide" when i + 1 < args.Length:

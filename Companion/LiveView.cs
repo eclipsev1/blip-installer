@@ -1,11 +1,14 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace BlipUI;
 public partial class Main
@@ -21,8 +24,23 @@ public partial class Main
     readonly Ellipse[] liveKnobs = new Ellipse[6];
     TextBlock liveStyleText, liveTimingText;
     WriteableBitmap liveBitmap;
-    bool liveVisible;
+    bool liveVisible, liveCover, autoCover;
     int liveFrames, liveW, liveH;
+    Button liveCoverButton;
+    TextBlock liveStatusText;
+    double coverL, coverT, coverW, coverH;
+    bool coverSaved;
+    [StructLayout(LayoutKind.Sequential)] struct CoverRect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct CoverMonitorInfo { public int cbSize; public CoverRect rcMonitor, rcWork; public uint dwFlags; }
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref CoverMonitorInfo info);
+    [DllImport("user32.dll", EntryPoint = "SetWindowPos")] static extern bool SetWindowPosCover(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
+    static readonly IntPtr HwndTopmost = new IntPtr(-1);
+    static readonly IntPtr HwndNotTopmost = new IntPtr(-2);
+    readonly object liveGate = new();
+    byte[] liveNext, liveDraw;
+    int liveNextW, liveNextH;
+    bool liveDrawQueued;
 
     Grid BuildLiveView()
     {
@@ -44,6 +62,15 @@ public partial class Main
         });
         head.Children.Add(brand);
         var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        liveCoverButton = new Button
+        {
+            Content = "Cover display", Height = 32, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 0, 8, 0),
+            FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = silverBrush, Background = Hex("#202225"),
+            BorderThickness = new Thickness(0), Cursor = Cursors.Hand, Focusable = false, Template = ButtonChrome(),
+            ToolTip = "Fill this display with the protected preview so screen shares (Discord, OBS, apps, recorders) see the masked view"
+        };
+        liveCoverButton.Click += (_, _) => ToggleCover();
+        tools.Children.Add(liveCoverButton);
         tools.Children.Add(FlatButton("–", "Minimize", () => WindowState = WindowState.Minimized));
         tools.Children.Add(FlatButton("✕", "Close", Close));
         Grid.SetColumn(tools, 1);
@@ -62,11 +89,13 @@ public partial class Main
         stage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(42) });
         var frame = new Border { Background = stageBrush, BorderBrush = lineBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), ClipToBounds = true };
         liveImage = new Image { Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true };
+        RenderOptions.SetBitmapScalingMode(liveImage, BitmapScalingMode.Linear);
         frame.Child = liveImage;
         stage.Children.Add(frame);
         var status = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(2, 0, 0, 4) };
         status.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = silverBrush, VerticalAlignment = VerticalAlignment.Center });
-        status.Children.Add(new TextBlock { Text = "Share this window only", Foreground = silverBrush, FontSize = 13, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        liveStatusText = new TextBlock { Text = "Share this window only", Foreground = silverBrush, FontSize = 13, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        status.Children.Add(liveStatusText);
         Grid.SetRow(status, 1);
         stage.Children.Add(status);
         main.Children.Add(stage);
@@ -160,28 +189,102 @@ public partial class Main
     {
         if (liveRoot == null) return;
         UpdateLiveRail();
+        lock (liveGate) { liveNext = liveDraw = null; liveNextW = liveNextH = 0; liveDrawQueued = false; }
+        liveCover = false; coverSaved = false;
+        if (liveCoverButton != null) liveCoverButton.Content = "Cover display";
+        if (liveStatusText != null) liveStatusText.Text = "Share this window only";
         liveFrames = 0; liveW = liveH = 0; liveBitmap = null; liveImage.Source = null;
         liveRoot.Visibility = Visibility.Visible;
         web.Visibility = Visibility.Collapsed;
         liveVisible = true;
         try { liveRoot.Focus(); } catch { }
+        if (autoCover) { autoCover = false; EnterCover(); }
+    }
+    void ToggleCover() { if (liveCover) ExitCover(); else EnterCover(); }
+    void EnterCover()
+    {
+        if (liveCover || !liveVisible) return;
+        try
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            var monitor = MonitorFromWindow(hwnd, 2);
+            var info = new CoverMonitorInfo { cbSize = Marshal.SizeOf<CoverMonitorInfo>() };
+            if (!GetMonitorInfo(monitor, ref info)) return;
+            coverL = Left; coverT = Top; coverW = Width; coverH = Height; coverSaved = true;
+            WindowState = WindowState.Normal;
+            int w = info.rcMonitor.Right - info.rcMonitor.Left;
+            int h = info.rcMonitor.Bottom - info.rcMonitor.Top;
+            Topmost = true;
+            SetWindowPosCover(hwnd, HwndTopmost, info.rcMonitor.Left, info.rcMonitor.Top, w, h, 0x0040 | 0x0020);
+            liveCover = true;
+            if (liveCoverButton != null) liveCoverButton.Content = "Window mode";
+            if (liveStatusText != null) liveStatusText.Text = "Display covered - share this screen";
+        }
+        catch { }
+    }
+    void ExitCover()
+    {
+        if (!liveCover) return;
+        liveCover = false;
+        try
+        {
+            Topmost = false;
+            if (coverSaved)
+            {
+                Left = coverL; Top = coverT; Width = coverW; Height = coverH;
+                coverSaved = false;
+            }
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero) SetWindowPosCover(hwnd, HwndNotTopmost, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0004);
+        }
+        catch { }
+        if (liveCoverButton != null) liveCoverButton.Content = "Cover display";
+        if (liveStatusText != null) liveStatusText.Text = "Share this window only";
     }
     void HideLive()
     {
+        if (liveCover) ExitCover();
         liveVisible = false;
+        lock (liveGate) { liveNext = liveDraw = null; liveNextW = liveNextH = 0; liveDrawQueued = false; }
         if (liveRoot == null) return;
         liveRoot.Visibility = Visibility.Collapsed;
         web.Visibility = Visibility.Visible;
         liveImage.Source = null;
         liveBitmap = null;
     }
-    void UpdateLiveFrame(byte[] pixels, int w, int h)
+    // Hand the newest masked frame to the UI without blocking the capture/detect loop.
+    // If the UI is still busy, only the latest frame is kept (old frames are dropped).
+    void QueueLiveFrame(byte[] pixels, int w, int h)
     {
         if (!liveVisible || pixels == null || w <= 0 || h <= 0 || pixels.Length < w * h * 4) return;
+        lock (liveGate)
+        {
+            int need = w * h * 4;
+            if (liveNext == null || liveNext.Length < need) liveNext = GC.AllocateUninitializedArray<byte>(need);
+            Buffer.BlockCopy(pixels, 0, liveNext, 0, need);
+            liveNextW = w; liveNextH = h;
+            if (liveDrawQueued) return;
+            liveDrawQueued = true;
+        }
+        try { Dispatcher.BeginInvoke(new Action(DrawLatestLive), DispatcherPriority.Render); } catch { }
+    }
+    void DrawLatestLive()
+    {
+        byte[] src; int w, h;
+        lock (liveGate)
+        {
+            liveDrawQueued = false;
+            if (liveNext == null || liveNextW <= 0) return;
+            (liveNext, liveDraw) = (liveDraw, liveNext);
+            w = liveNextW; h = liveNextH; liveNextW = liveNextH = 0;
+            src = liveDraw;
+        }
+        if (!liveVisible || src == null || w <= 0 || h <= 0 || src.Length < w * h * 4) return;
         if (liveBitmap == null || liveBitmap.PixelWidth != w || liveBitmap.PixelHeight != h)
             liveBitmap = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgra32, null);
-        liveBitmap.WritePixels(new Int32Rect(0, 0, w, h), pixels, w * 4, 0);
-        liveImage.Source = liveBitmap;
+        liveBitmap.WritePixels(new Int32Rect(0, 0, w, h), src, w * 4, 0);
+        if (!ReferenceEquals(liveImage.Source, liveBitmap)) liveImage.Source = liveBitmap;
         liveW = w; liveH = h; liveFrames++;
     }
 }

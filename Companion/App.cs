@@ -63,6 +63,8 @@ public partial class Main : Window
     public Main(string[] args)
     {
         var launch = args;
+        headless = launch.Contains("--headless");
+        headlessLive = headless && launch.Contains("live");
         Title = "Blip"; Width = 1020; Height = 662; MinWidth = 810; MinHeight = 566; WindowStartupLocation = WindowStartupLocation.CenterScreen;
         WindowStyle = WindowStyle.None; WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(5), GlassFrameThickness = new Thickness(0), UseAeroCaptionButtons = false });
 #if !CHECKUI
@@ -83,7 +85,7 @@ public partial class Main : Window
         var root = new Grid();
         root.Children.Add(web);
         root.Children.Add(BuildLiveView());
-        Content = root; web.CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Made23.Blip", "CompanionView") };
+        Content = root; web.CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Made23.Blip", headless ? "CompanionView-headless-" + Environment.ProcessId : "CompanionView") };
         // The window must never maximize from any UI, keyboard or OS path.
         SourceInitialized += (_, _) =>
         {
@@ -100,7 +102,12 @@ public partial class Main : Window
             });
         };
         StateChanged += (_, _) => { if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal; };
-        PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape && Locked) { operation?.Cancel(); e.Handled = true; } };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Escape || !Locked) return;
+            if (liveCover) { ExitCover(); e.Handled = true; }
+            else { operation?.Cancel(); e.Handled = true; }
+        };
         Closing += (_, e) => { if (Locked) { operation.Cancel(); e.Cancel = true; closeSoon = true; } }; Closed += (_, _) => web.Dispose();
         Loaded += async (_, _) =>
         {
@@ -122,11 +129,22 @@ public partial class Main : Window
     if(args.Length>0){await Verify(args);Close();return;}
 #endif
                 await ApplyCommand(launch);
+                if (headlessLive)
+                {
+                    await modelReady;
+                    choices = Discover();
+                    var src = choices.Find(x => x.Device != null && x.Primary) ?? choices.Find(x => x.Device != null);
+                    if (src == null) throw new Exception("No display available for headless live protection.");
+                    autoCover = true;
+                    await StartLive(src.Key);
+                    try { Close(); } catch { }
+                }
             }
             catch (Exception e) { if (args.Length > 0) { File.WriteAllText("error.log", e.ToString()); Environment.ExitCode = 1; } else MessageBox.Show(e.GetBaseException().Message, "Blip"); Close(); }
         };
     }
     Task modelReady = Task.CompletedTask;
+    readonly bool headless, headlessLive;
     bool closeSoon, picking;
     string saved;
     string Pick(bool save)
