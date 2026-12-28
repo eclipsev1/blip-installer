@@ -18,7 +18,7 @@ The Windows build is unsigned. You can check the SHA-256 on the release or build
 
 ## If you're streaming
 
-Pick **Live**, choose a window or display, then start protection. **Share the Blip window** in Discord/OBS/Zoom/browser shares, or press **Cover display** to fill the display with the protected preview so any screen share or screen recorder that captures that display sees the masked view (press Esc or Cover display again to return). Your actual desktop stays unchanged; the cover is the protected mirror. Copy **Copy headless** gives a standalone command that runs without the normal window (video export uses BlipCli; live runs a separate headless full-display protection process).
+Pick **Live**, choose a window or display, then start protection. Blip draws the masked patches directly over the real screen in a click-through overlay and minimizes the preview window to the tray, so Discord screen share, OBS display capture, recorders and any other screen capture see your real desktop with the sensitive areas covered directly (no need to share the Blip window; use the tray icon to open Blip or stop protection). **Run headless** launches a separate headless Blip process: video exports run BlipCli in the background; live starts a separate headless screen-protection process that keeps running if you close the normal Blip window.
 
 Instant processes the current frame. Extra Safe waits 0.3 seconds so Blip can check the next few frames too.
 
