@@ -141,6 +141,7 @@ public partial class Main
         }
         CaptureGeometry(display, handle, selected.Width, selected.Height);
         CaptureSourceHandle = handle;
+        CaptureSourceIsDisplay = display;
         return CaptureItem(handle, display);
     }
     [DllImport("combase.dll")] static extern int WindowsCreateString([MarshalAs(UnmanagedType.LPWStr)] string source, int length, out IntPtr handle);

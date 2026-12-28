@@ -52,7 +52,7 @@ Install the .NET 9 SDK on Windows. From PowerShell in the repo folder, run `./bu
 
 Run `./test.ps1` with FFmpeg on PATH in a Windows desktop session. It makes a four-second test video and a test window, then checks the picker, export, audio, playback, cancellation and live capture.
 
-**Copy CLI** copies a PowerShell command with your current filters. For Live, you still choose the source and click Start.
+**Run headless** launches a separate headless process using your current filters: video exports run BlipCli and write `<name>-blip.mp4` next to the input, and live starts a standalone screen-protection process that keeps running if you close the normal Blip window.
 
 ## Files
 

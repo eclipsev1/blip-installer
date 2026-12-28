@@ -72,6 +72,7 @@ public partial class Main : Window
 #endif
         if (args.Length == 0 || args[0] != "--verify-ui") args = Array.Empty<string>();
         if (args.Length > 0) { ShowInTaskbar = false; WindowStartupLocation = WindowStartupLocation.Manual; Left = -22000; Top = -22000; }
+        if (headlessLive) { ShowInTaskbar = false; WindowState = WindowState.Minimized; }
 #if CHECKUI
         if (args.Length > 0 && File.Exists("onscreen.flag"))
         {
@@ -113,6 +114,19 @@ public partial class Main : Window
         {
             try
             {
+                if (headlessLive)
+                {
+                    // Standalone screen-protection process: no WebView2, no preview UI to load.
+                    modelReady = Task.Run(() => { try { _ = Detector.Value; } catch (Exception) {/* reported when live starts */} });
+                    await ApplyCommand(launch);
+                    await modelReady;
+                    choices = Discover();
+                    var src = choices.Find(x => x.Device != null && x.Primary) ?? choices.Find(x => x.Device != null);
+                    if (src == null) throw new Exception("No display available for headless live protection.");
+                    await StartLive(src.Key);
+                    try { Close(); } catch { }
+                    return;
+                }
                 await web.EnsureCoreWebView2Async();
                 var c = web.CoreWebView2;
                 c.Settings.AreDefaultContextMenusEnabled = false; c.Settings.AreDevToolsEnabled = false; c.Settings.IsZoomControlEnabled = false; c.Settings.AreBrowserAcceleratorKeysEnabled = false;
@@ -129,15 +143,6 @@ public partial class Main : Window
     if(args.Length>0){await Verify(args);Close();return;}
 #endif
                 await ApplyCommand(launch);
-                if (headlessLive)
-                {
-                    await modelReady;
-                    choices = Discover();
-                    var src = choices.Find(x => x.Device != null && x.Primary) ?? choices.Find(x => x.Device != null);
-                    if (src == null) throw new Exception("No display available for headless live protection.");
-                    await StartLive(src.Key);
-                    try { Close(); } catch { }
-                }
             }
             catch (Exception e) { if (args.Length > 0) { File.WriteAllText("error.log", e.ToString()); Environment.ExitCode = 1; } else MessageBox.Show(e.GetBaseException().Message, "Blip"); Close(); }
         };
@@ -170,7 +175,7 @@ public partial class Main : Window
         }
         finally { picking = false; }
     }
-    void Post(string type, object value = null) { if (IsLoaded) web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type, value })); }
+    void Post(string type, object value = null) { if (IsLoaded && web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type, value })); }
     void Say(string text) => Post("notice", text);
     void Fail(Exception e) { if (commandExport) Environment.ExitCode = 1; if (operation?.IsCancellationRequested == true) return; var s = e.GetBaseException().Message; Say(s.Length > 148 ? "Unable to process video. Check the local SDK and FFmpeg." : s); }
     void EndJob() { operation?.Dispose(); operation = null; Post("busy", false); if (closeSoon) Close(); }

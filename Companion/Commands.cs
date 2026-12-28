@@ -30,6 +30,7 @@ public partial class Main
                 Post("notice", "Open a video first."); return;
             }
             var output = Path.ChangeExtension(input, null) + "-blip.mp4";
+            for (int n = 2; File.Exists(output) && n < 1000; n++) output = Path.ChangeExtension(input, null) + "-blip-" + n + ".mp4";
             var cli = Path.Combine(Boot.Engine ?? AppContext.BaseDirectory, "BlipCli.exe");
             if (!File.Exists(cli))
             {
@@ -46,7 +47,11 @@ public partial class Main
             psi.ArgumentList.Add("--hide"); psi.ArgumentList.Add(string.Join(",", hide));
             psi.ArgumentList.Add("--style"); psi.ArgumentList.Add(styles[style]);
         }
-        try { System.Diagnostics.Process.Start(psi); }
+        try
+        {
+            System.Diagnostics.Process.Start(psi);
+            if (!live) Post("notice", "Headless export started: " + Path.GetFileName(psi.ArgumentList[2]));
+        }
         catch (Exception ex) { Post("notice", "Could not start headless Blip: " + ex.Message); }
     }
 

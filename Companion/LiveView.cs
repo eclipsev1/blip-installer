@@ -87,7 +87,7 @@ public partial class Main
         stage.Children.Add(frame);
         var status = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(2, 0, 0, 4) };
         status.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = silverBrush, VerticalAlignment = VerticalAlignment.Center });
-        liveStatusText = new TextBlock { Text = "Share this window only", Foreground = silverBrush, FontSize = 13, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        liveStatusText = new TextBlock { Text = "Share your screen", Foreground = silverBrush, FontSize = 13, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         status.Children.Add(liveStatusText);
         Grid.SetRow(status, 1);
         stage.Children.Add(status);
@@ -185,15 +185,15 @@ public partial class Main
         lock (liveGate) { liveNext = liveDraw = null; liveNextW = liveNextH = 0; liveDrawQueued = false; }
         liveCover = false; coverSaved = false;
         if (liveCoverButton != null) liveCoverButton.Content = "Cover display";
-        if (liveStatusText != null) liveStatusText.Text = "Share this window only";
+        if (liveStatusText != null) liveStatusText.Text = "Share your screen";
         liveFrames = 0; liveW = liveH = 0; liveBitmap = null; liveImage.Source = null;
         liveRoot.Visibility = Visibility.Visible;
         web.Visibility = Visibility.Collapsed;
         liveVisible = true;
         try { liveRoot.Focus(); } catch { }
-        StartScreenOverlay(CaptureSourceHandle);
-        ShowLiveTray();
 #if !CHECKUI
+        StartScreenOverlay(CaptureSourceIsDisplay, CaptureSourceHandle);
+        ShowLiveTray();
         // The protected view is now drawn over the real screen; keep the preview window out of the way.
         WindowState = WindowState.Minimized;
 #endif
@@ -265,7 +265,7 @@ public partial class Main
         }
         catch { }
         if (liveCoverButton != null) liveCoverButton.Content = "Cover display";
-        if (liveStatusText != null) liveStatusText.Text = "Share this window only";
+        if (liveStatusText != null) liveStatusText.Text = "Share your screen";
     }
     void HideLive()
     {

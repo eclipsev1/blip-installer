@@ -82,7 +82,7 @@ public partial class Main
                 if (signal.CurrentCount == 0) try { signal.Release(); } catch (SemaphoreFullException) { } catch (ObjectDisposedException) { }
             }
             frames.FrameArrived += OnFrameArrived;
-            Post("title", "Share this window only");
+            Post("title", "Share your screen");
             ShowLive();
             session.StartCapture();
             try
@@ -96,6 +96,7 @@ public partial class Main
                     Task<List<(Area rect, int cat)>> ocrTask = null;
                     List<(Area rect, int cat)> extra = null;
                     var noTags = new List<(Area rect, int cat)>(0);
+                    var latches = new List<MaskLatch>();
                     long nextOcr = 0;
                     // Windows OCR supplements the SDK. Only a split secrets/passwords policy needs a fresh classification every frame.
                     bool split = on[0] != on[1];
@@ -127,7 +128,7 @@ public partial class Main
                                     if (s.Width != size.Width || s.Height != size.Height)
                                     {
                                         if (s.Width <= 0 || s.Height <= 0) continue;
-                                        size = s; RecyclePending(); pool.Clear(); Detector.Value.ResetStaticCache();
+                                        size = s; RecyclePending(); pool.Clear(); latches.Clear(); Detector.Value.ResetStaticCache();
                                         if (ocrTask != null) await ocrTask;
                                         ocrTask = null; extra = null; nextOcr = 0;
                                         frame.Dispose(); frame = null;
@@ -186,15 +187,37 @@ public partial class Main
                                     readyShot = pending.Dequeue().shot;
                                 }
                             }
-                            var masks = new List<Area>(readyShot.Masks.Count);
-                            foreach (var (r, cat) in readyShot.Masks) if (Active(cat, on)) masks.Add(r);
+                            int outW = readyShot.W;
+                            int outH = readyShot.H;
+                            var detected = new List<(Area r, int cat)>(readyShot.Masks.Count);
+                            foreach (var (r, cat) in readyShot.Masks) if (Active(cat, on)) detected.Add((r, cat));
                             foreach (var item in pending) foreach (var (r, cat) in item.shot.Masks)
-                                    if (Active(cat, on) && !masks.Exists(v => v.Contains(r))) masks.Add(r);
+                                    if (Active(cat, on) && !detected.Exists(v => v.r.Contains(r))) detected.Add((r, cat));
+                            var masks = new List<Area>(detected.Count);
+                            var matched = new List<MaskLatch>(detected.Count);
+                            foreach (var (r, cat) in detected)
+                            {
+                                masks.Add(r);
+                                MaskLatch match = null;
+                                foreach (var l in latches)
+                                    if (l.Rect.IntersectsWith(r) && !matched.Contains(l)) { match = l; break; }
+                                if (match == null) { match = new MaskLatch(); latches.Add(match); }
+                                match.Rect = r; match.Cat = cat;
+                                match.Ring = OverlayLatch.SampleRing(readyShot.Pixels, outW, outH, r);
+                                matched.Add(match);
+                            }
+                            // The overlay is part of the real screen, so the next captured frame shows the
+                            // masked patch instead of the text. Keep each patch latched while the pixels
+                            // around it stay put; drop it as soon as the surroundings change so the text
+                            // can be detected again at its new position.
+                            latches.RemoveAll(l => !matched.Contains(l) &&
+                                (detected.Exists(d => d.r.IntersectsWith(l.Rect)) ||
+                                 OverlayLatch.Difference(l.Ring, OverlayLatch.SampleRing(readyShot.Pixels, outW, outH, l.Rect)) >= OverlayLatch.ChangeThreshold));
+                            foreach (var l in latches)
+                                if (!masks.Exists(m => m.Contains(l.Rect))) masks.Add(l.Rect);
 #if CHECKUI
        if(testSource!=null){seen.Add(masks.Count);}
 #endif
-                            int outW = readyShot.W;
-                            int outH = readyShot.H;
                             foreach (var r in masks) Mask(readyShot.Pixels, 4 * outW, r, style);
                             var patches = new List<(int x, int y, int w, int h, BitmapSource img)>();
                             foreach (var r in masks)

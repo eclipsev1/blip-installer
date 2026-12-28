@@ -9,6 +9,22 @@ public partial class Main {
  async Task Verify(string[] args){
   var c=web.CoreWebView2;
   async Task Shot(string name){await Task.Delay(550);using var file=File.Create(name+".jpg");await c.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg,file);}
+  if(File.Exists("headless.flag")){
+   var path=Path.GetFullPath("Headless test.mp4");
+   var expected=Path.ChangeExtension(path,null)+"-blip.mp4";
+   if(File.Exists(expected))File.Delete(expected);
+   await Open(path);
+   if(input==null||first==null)throw new Exception("Headless test video did not open");
+   System.Windows.Clipboard.SetText("blip-clipboard-sentinel");
+   await c.ExecuteScriptAsync("$('copy').click()");
+   for(int i=0;i<900&&!File.Exists(expected);i++)await Task.Delay(100);
+   await Task.Delay(500);
+   if(!File.Exists(expected)||new FileInfo(expected).Length==0)throw new Exception("Run headless did not export "+expected);
+   if(System.Windows.Clipboard.GetText()!="blip-clipboard-sentinel")throw new Exception("Run headless changed the clipboard");
+   if(await c.ExecuteScriptAsync("$('copy').textContent.includes('Run headless')")!="true")throw new Exception("Run headless button did not reset");
+   File.AppendAllText("verified.log"," headless-ok");
+   return;
+  }
   if(File.Exists("speed.flag")){
    await c.ExecuteScriptAsync("document.querySelector('#modes button:last-child').click()");
    await Task.Delay(250);await VerifyLive();return;

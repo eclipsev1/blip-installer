@@ -16,7 +16,7 @@ public partial class Main
     readonly object overlayGate = new();
     List<(int x, int y, int w, int h, BitmapSource img)> overlayPending;
     bool overlayQueued;
-    bool captureIsDisplay;
+    bool captureIsDisplay, CaptureSourceIsDisplay;
     IntPtr CaptureSourceHandle;
     int captureMapL, captureMapT, captureMapW, captureMapH;
 
@@ -50,16 +50,17 @@ public partial class Main
         return GetMonitorInfo(monitor, ref info) ? info.rcMonitor : default;
     }
 
-    void StartScreenOverlay(IntPtr sourceHwnd)
+    void StartScreenOverlay(bool display, IntPtr sourceHandle)
     {
         try
         {
+            if (sourceHandle == IntPtr.Zero) return;
             overlayWindow ??= new MaskOverlayWindow();
             if (!overlayWindow.IsLoaded)
             {
                 overlayWindow.Show();
             }
-            overlayWindow.PlaceCoveringMonitor(sourceHwnd);
+            overlayWindow.PlaceCoveringMonitor(display ? sourceHandle : MonitorFromWindow(sourceHandle, 2));
         }
         catch { }
     }

@@ -15,7 +15,6 @@ sealed class MaskOverlayWindow : Window
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h, int index, IntPtr value);
     [DllImport("user32.dll", EntryPoint = "SetWindowPos")] static extern bool SetWindowPosOverlay(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint flags);
-    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
     [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
     readonly Canvas canvas;
@@ -51,16 +50,12 @@ sealed class MaskOverlayWindow : Window
         };
     }
 
-    public void PlaceCoveringMonitor(IntPtr sourceHwnd)
+    public void PlaceCoveringMonitor(IntPtr monitor)
     {
         var h = new WindowInteropHelper(this).Handle;
-        if (h == IntPtr.Zero) return;
+        if (h == IntPtr.Zero || monitor == IntPtr.Zero) return;
         var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-        if (!GetMonitorInfo(sourceHwnd, ref info))
-        {
-            var mon = MonitorFromWindow(sourceHwnd, 2);
-            if (!GetMonitorInfo(mon, ref info)) return;
-        }
+        if (!GetMonitorInfo(monitor, ref info)) return;
         MonL = info.rcMonitor.Left; MonT = info.rcMonitor.Top;
         MonW = info.rcMonitor.Right - info.rcMonitor.Left; MonH = info.rcMonitor.Bottom - info.rcMonitor.Top;
         SetWindowPosOverlay(h, new IntPtr(-1), MonL, MonT, MonW, MonH, 0x0040 | 0x0020 | 0x0010); // topmost/noactivate/show
