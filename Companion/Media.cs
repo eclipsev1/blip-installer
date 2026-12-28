@@ -238,7 +238,7 @@ public partial class Main
             for (int x = 0; x < w; x++)
             {
                 uint c = src[start + columns[x]];
-                dst[y * w + x] = 0xff000000u | (c & 0xff00) | ((c >> 16) & 255) | ((c & 255) << 16);
+                dst[y * w + x] = 0xff000000u | (c & 0x00ffffffu);
             }
         }
         if (w != shot.W || h != shot.H)

@@ -90,6 +90,7 @@ public partial class Main {
    await VerifyLive();return;
   }
   await Shot("main");
+  await CheckNoMaximize(true);
   await c.ExecuteScriptAsync("document.querySelector('#modes button:last-child').click();controls[3].click();document.querySelector('#styles button:nth-child(2)').click()");
   await Shot("live");
   if(!live||delay!=0||on[3]||style!=1)throw new Exception("UI bridge not connected. State "+live+" "+delay+" "+style);

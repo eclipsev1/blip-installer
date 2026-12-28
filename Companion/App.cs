@@ -10,6 +10,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Shell;
 using System.Windows.Media.Imaging;
 using Microsoft.Web.WebView2.Wpf;
@@ -50,6 +52,8 @@ record BlipFilterOptions(bool[] Flags, int Style, int Delay, bool Live);
 public partial class Main : Window
 {
     readonly WebView2 web = new();
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h, int index, IntPtr value);
     BlipFilterOptions filter = new(Enumerable.Repeat(true, 6).ToArray(), 0, 500, false);
     bool[] on => filter.Flags; int style => filter.Style; int delay => filter.Delay; bool live => filter.Live;
     string input; CancellationTokenSource operation;
@@ -65,9 +69,37 @@ public partial class Main : Window
 #endif
         if (args.Length == 0 || args[0] != "--verify-ui") args = Array.Empty<string>();
         if (args.Length > 0) { ShowInTaskbar = false; WindowStartupLocation = WindowStartupLocation.Manual; Left = -22000; Top = -22000; }
+#if CHECKUI
+        if (args.Length > 0 && File.Exists("onscreen.flag"))
+        {
+            var at = File.ReadAllText("onscreen.flag").Trim().Split(',');
+            ShowInTaskbar = true; Title = "BlipCheck";
+            if (at.Length >= 2) { Left = double.Parse(at[0]); Top = double.Parse(at[1]); }
+        }
+#endif
         Background = System.Windows.Media.Brushes.Black;
         web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 10, 10, 10);
-        Content = web; web.CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Made23.Blip", "CompanionView") };
+        var root = new Grid();
+        root.Children.Add(web);
+        root.Children.Add(BuildLiveView());
+        Content = root; web.CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Made23.Blip", "CompanionView") };
+        // The window must never maximize from any UI, keyboard or OS path.
+        SourceInitialized += (_, _) =>
+        {
+            var h = new WindowInteropHelper(this).Handle;
+            var style = GetWindowLongPtr(h, -16).ToInt64();
+            SetWindowLongPtr(h, -16, (IntPtr)(style & ~0x00010000L));
+            var source = HwndSource.FromHwnd(h);
+            source?.AddHook((IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
+            {
+                long wp = wParam.ToInt64();
+                if (msg == 0x0112 && (wp & 0xFFF0) == 0xF030) handled = true; // WM_SYSCOMMAND SC_MAXIMIZE
+                if (msg == 0x00A3 && (wp & 0xFFFF) == 2) handled = true;       // WM_NCLBUTTONDBLCLK HTCAPTION
+                return IntPtr.Zero;
+            });
+        };
+        StateChanged += (_, _) => { if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal; };
+        PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape && Locked) { operation?.Cancel(); e.Handled = true; } };
         Closing += (_, e) => { if (Locked) { operation.Cancel(); e.Cancel = true; closeSoon = true; } }; Closed += (_, _) => web.Dispose();
         Loaded += async (_, _) =>
         {
@@ -139,15 +171,12 @@ public partial class Main : Window
             switch (name)
             {
                 case "close": Close(); return;
-                case "frameAck": AckLiveFrame(msg); return;
                 case "reveal":
                     if (saved == null || !File.Exists(saved)) { Say("File moved or removed."); return; }
                     var explorer = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };
                     explorer.Arguments = "/select,\"" + saved + "\""; Process.Start(explorer); return;
                 case "min": WindowState = WindowState.Minimized; return;
                 case "stop": operation?.Cancel(); return;
-                case "unexpand": if (live) WindowState = WindowState.Normal; return;
-                case "expand": if (live && Locked) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; return;
                 case "copy":
                     Clipboard.SetText(CopyCommand()); Post("copy"); return;
             }

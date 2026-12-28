@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
 using Microsoft.Web.WebView2.Core;
@@ -42,41 +41,6 @@ public partial class Main
         }
     }
     [Guid("54ec77fa-1377-44e6-8c32-88fd5f44c84c")] interface IDXGI { }
-    CoreWebView2SharedBuffer[] liveBufs = new CoreWebView2SharedBuffer[2];
-    IntPtr[] livePtrs = new IntPtr[2];
-    readonly int[] slotBusy = new int[2];
-    int liveBufCap, liveGen;
-    void AckLiveFrame(JsonElement msg)
-    {
-        if (msg.TryGetProperty("gen", out var gp) && gp.GetInt32() == Volatile.Read(ref liveGen) && msg.TryGetProperty("slot", out var sp))
-        {
-            int s = sp.GetInt32(); if ((uint)s < 2) Volatile.Write(ref slotBusy[s], 0);
-        }
-    }
-    void ReleaseSharedBuffers()
-    {
-        Interlocked.Increment(ref liveGen);
-        for (int i = 0; i < 2; i++)
-        {
-            livePtrs[i] = IntPtr.Zero;
-            Volatile.Write(ref slotBusy[i], 0);
-            liveBufs[i]?.Dispose();
-            liveBufs[i] = null;
-        }
-        liveBufCap = 0;
-    }
-    void EnsureSharedBuffers(int needed)
-    {
-        if (needed <= liveBufCap && liveBufs[0] != null && liveBufs[1] != null) return;
-        ReleaseSharedBuffers();
-        var env = web.CoreWebView2.Environment;
-        for (int i = 0; i < 2; i++)
-        {
-            liveBufs[i] = env.CreateSharedBuffer((ulong)needed);
-            livePtrs[i] = liveBufs[i].Buffer;
-        }
-        liveBufCap = needed;
-    }
     async Task StartLive(string key)
     {
         if (Locked) return;
@@ -117,8 +81,7 @@ public partial class Main
             }
             frames.FrameArrived += OnFrameArrived;
             Post("title", "Share this window only");
-            int myGen = Interlocked.Increment(ref liveGen);
-            slotBusy[0] = slotBusy[1] = 0;
+            ShowLive();
             session.StartCapture();
             try
             {
@@ -226,29 +189,10 @@ public partial class Main
 #endif
                             int outW = readyShot.W;
                             int outH = readyShot.H;
-                            int outBytes = outW * outH * 4;
-                            if (outBytes > liveBufCap)
-                            {
-                                await Dispatcher.InvokeAsync(() => { if (!ct.IsCancellationRequested) { EnsureSharedBuffers(outBytes); myGen = Volatile.Read(ref liveGen); } });
-                                if (ct.IsCancellationRequested) { pool.Enqueue(readyShot.Pixels); break; }
-                            }
-                            int slot = Interlocked.CompareExchange(ref slotBusy[0], 1, 0) == 0 ? 0
-                                    : Interlocked.CompareExchange(ref slotBusy[1], 1, 0) == 0 ? 1 : -1;
-                            if (slot >= 0)
-                            {
-                                foreach (var r in masks) Mask(readyShot.Pixels, 4 * outW, r, style);
-                                Marshal.Copy(readyShot.Pixels, 0, livePtrs[slot], outBytes);
-                                int g = myGen;
-                                string metaJson = $"{{\"w\":{outW},\"h\":{outH},\"slot\":{slot},\"gen\":{g}}}";
-                                _ = Dispatcher.InvokeAsync(() =>
-                                {
-                                    if (!ct.IsCancellationRequested && g == Volatile.Read(ref liveGen) && liveBufs[slot] != null)
-                                        web.CoreWebView2.PostSharedBufferToScript(liveBufs[slot], CoreWebView2SharedBufferAccess.ReadOnly, metaJson);
-                                    else if (g == Volatile.Read(ref liveGen))
-                                        Volatile.Write(ref slotBusy[slot], 0);
-                                });
-                            }
+                            foreach (var r in masks) Mask(readyShot.Pixels, 4 * outW, r, style);
+                            await Dispatcher.InvokeAsync(() => { if (!ct.IsCancellationRequested) UpdateLiveFrame(readyShot.Pixels, outW, outH); });
                             pool.Enqueue(readyShot.Pixels);
+                            if (ct.IsCancellationRequested) break;
                         }
                     }
                     finally { RecyclePending(); pool.Clear(); if (ocrTask != null) await ocrTask; }
@@ -261,7 +205,7 @@ public partial class Main
         finally
         {
             if (src != null) src.Closed -= End;
-            ReleaseSharedBuffers();
+            try { HideLive(); } catch { }
             Post("reset"); EndJob();
         }
     }

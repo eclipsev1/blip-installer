@@ -20,7 +20,7 @@ The Windows build is unsigned. You can check the SHA-256 on the release or build
 
 Pick **Live**, choose a window or display, then start protection. **Share the Blip window.** Your actual desktop stays unchanged. If you share the original window, people will see the original.
 
-Double-click the preview to fill the window. Esc brings the controls back. Instant processes the current frame. Extra Safe waits 0.3 seconds so Blip can check the next few frames too.
+Instant processes the current frame. Extra Safe waits 0.3 seconds so Blip can check the next few frames too.
 
 I'd use Solid for passwords and keys. Detection can miss things. Check the output before you share it.
 
