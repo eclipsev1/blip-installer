@@ -195,6 +195,9 @@ public partial class Main
                                     if (Active(cat, on) && !detected.Exists(v => v.r.Contains(r))) detected.Add((r, cat));
                             var masks = new List<Area>(detected.Count);
                             var matched = new List<MaskLatch>(detected.Count);
+                            var cover = new List<Area>(detected.Count + latches.Count);
+                            foreach (var d in detected) cover.Add(d.r);
+                            foreach (var l in latches) cover.Add(l.Rect);
                             foreach (var (r, cat) in detected)
                             {
                                 masks.Add(r);
@@ -203,16 +206,22 @@ public partial class Main
                                     if (l.Rect.IntersectsWith(r) && !matched.Contains(l)) { match = l; break; }
                                 if (match == null) { match = new MaskLatch(); latches.Add(match); }
                                 match.Rect = r; match.Cat = cat;
-                                match.Ring = OverlayLatch.SampleRing(readyShot.Pixels, outW, outH, r);
+                                match.Ring = OverlayLatch.SampleRing(readyShot.Pixels, outW, outH, r, cover, out match.RingValid);
                                 matched.Add(match);
                             }
                             // The overlay is part of the real screen, so the next captured frame shows the
                             // masked patch instead of the text. Keep each patch latched while the pixels
                             // around it stay put; drop it as soon as the surroundings change so the text
-                            // can be detected again at its new position.
-                            latches.RemoveAll(l => !matched.Contains(l) &&
-                                (detected.Exists(d => d.r.IntersectsWith(l.Rect)) ||
-                                 OverlayLatch.Difference(l.Ring, OverlayLatch.SampleRing(readyShot.Pixels, outW, outH, l.Rect)) >= OverlayLatch.ChangeThreshold));
+                            // can be detected again at its new position. Pixels under any other patch are
+                            // ignored so adjacent patches do not invalidate each other.
+                            for (int i = latches.Count - 1; i >= 0; i--)
+                            {
+                                var l = latches[i];
+                                if (matched.Contains(l)) continue;
+                                if (detected.Exists(d => d.r.IntersectsWith(l.Rect))) { latches.RemoveAt(i); continue; }
+                                var ring = OverlayLatch.SampleRing(readyShot.Pixels, outW, outH, l.Rect, cover, out var ringValid);
+                                if (OverlayLatch.Difference(l.Ring, l.RingValid, ring, ringValid) >= OverlayLatch.ChangeThreshold) latches.RemoveAt(i);
+                            }
                             foreach (var l in latches)
                                 if (!masks.Exists(m => m.Contains(l.Rect))) masks.Add(l.Rect);
 #if CHECKUI
@@ -229,11 +238,8 @@ public partial class Main
                                     Buffer.BlockCopy(readyShot.Pixels, ((cl.Top + row) * outW + cl.Left) * 4, crop, row * cl.Width * 4, cl.Width * 4);
                                 var patch = BitmapSource.Create(cl.Width, cl.Height, 96, 96, PixelFormats.Bgra32, null, crop, cl.Width * 4);
                                 patch.Freeze();
-                                int px = captureMapL + (int)((long)cl.Left * captureMapW / outW);
-                                int py = captureMapT + (int)((long)cl.Top * captureMapH / outH);
-                                int pw = Math.Max(1, (int)((long)cl.Width * captureMapW / outW));
-                                int ph = Math.Max(1, (int)((long)cl.Height * captureMapH / outH));
-                                patches.Add((px, py, pw, ph, patch));
+                                var (px, py, pw, ph) = OverlayMath.CaptureRectToScreen(captureMapL, captureMapT, captureMapW, captureMapH, outW, outH, cl.Left, cl.Top, cl.Width, cl.Height);
+                                if (pw > 0 && ph > 0) patches.Add((px, py, pw, ph, patch));
                             }
                             PushOverlayPatches(patches);
                             QueueLiveFrame(readyShot.Pixels, outW, outH);

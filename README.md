@@ -20,7 +20,7 @@ The Windows build is unsigned. You can check the SHA-256 on the release or build
 
 Pick **Live**, choose a window or display, then start protection. Blip draws the masked patches directly over the real screen in a click-through overlay and minimizes the preview window to the tray, so Discord screen share, OBS display capture, recorders and any other screen capture see your real desktop with the sensitive areas covered directly (no need to share the Blip window; use the tray icon to open Blip or stop protection). **Run headless** launches a separate headless Blip process: video exports run BlipCli in the background; live starts a separate headless screen-protection process that keeps running if you close the normal Blip window.
 
-Instant processes the current frame. Extra Safe waits 0.3 seconds so Blip can check the next few frames too.
+The covers are drawn over the display, so share the whole screen (or use OBS display capture) to include them; sharing a single other app window directly does not include the separate overlay. Instant processes the current frame. Extra Safe waits 0.3 seconds so Blip can check the next few frames too.
 
 I'd use Solid for passwords and keys. Detection can miss things. Check the output before you share it.
 

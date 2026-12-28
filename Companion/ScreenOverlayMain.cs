@@ -74,6 +74,8 @@ public partial class Main
             {
                 overlayWindow.UpdatePatches(new List<(int, int, int, int, BitmapSource)>());
                 overlayWindow.Hide();
+                overlayWindow.Close();
+                overlayWindow = null;
             }
         }
         catch { }

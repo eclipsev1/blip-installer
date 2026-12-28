@@ -24,7 +24,8 @@ public partial class Main
     readonly Ellipse[] liveKnobs = new Ellipse[6];
     TextBlock liveStyleText, liveTimingText;
     WriteableBitmap liveBitmap;
-    bool liveVisible, liveCover, autoCover;
+    volatile bool liveVisible;
+    bool liveCover, autoCover;
     int liveFrames, liveW, liveH;
     Button liveCoverButton;
     TextBlock liveStatusText;

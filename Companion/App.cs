@@ -125,6 +125,7 @@ public partial class Main : Window
                     if (src == null) throw new Exception("No display available for headless live protection.");
                     await StartLive(src.Key);
                     try { Close(); } catch { }
+                    try { Application.Current?.Shutdown(); } catch { }
                     return;
                 }
                 await web.EnsureCoreWebView2Async();
@@ -144,7 +145,19 @@ public partial class Main : Window
 #endif
                 await ApplyCommand(launch);
             }
-            catch (Exception e) { if (args.Length > 0) { File.WriteAllText("error.log", e.ToString()); Environment.ExitCode = 1; } else MessageBox.Show(e.GetBaseException().Message, "Blip"); Close(); }
+            catch (Exception e)
+            {
+                if (headless)
+                {
+                    try { Directory.CreateDirectory(RuntimeStore.Root); File.WriteAllText(Path.Combine(RuntimeStore.Root, "headless-error.log"), e.ToString()); } catch { }
+                    Environment.ExitCode = 1;
+                    try { Application.Current?.Shutdown(); } catch { }
+                    return;
+                }
+                if (args.Length > 0) { File.WriteAllText("error.log", e.ToString()); Environment.ExitCode = 1; }
+                else MessageBox.Show(e.GetBaseException().Message, "Blip");
+                Close();
+            }
         };
     }
     Task modelReady = Task.CompletedTask;
