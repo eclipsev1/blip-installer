@@ -8,6 +8,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
 using Windows.Graphics.Capture;
 using Windows.Graphics.DirectX;
@@ -194,6 +196,23 @@ public partial class Main
                             int outW = readyShot.W;
                             int outH = readyShot.H;
                             foreach (var r in masks) Mask(readyShot.Pixels, 4 * outW, r, style);
+                            var patches = new List<(int x, int y, int w, int h, BitmapSource img)>();
+                            foreach (var r in masks)
+                            {
+                                var cl = Area.Intersect(new Area(0, 0, outW, outH), r);
+                                if (cl.Width <= 0 || cl.Height <= 0) continue;
+                                var crop = new byte[cl.Width * cl.Height * 4];
+                                for (int row = 0; row < cl.Height; row++)
+                                    Buffer.BlockCopy(readyShot.Pixels, ((cl.Top + row) * outW + cl.Left) * 4, crop, row * cl.Width * 4, cl.Width * 4);
+                                var patch = BitmapSource.Create(cl.Width, cl.Height, 96, 96, PixelFormats.Bgra32, null, crop, cl.Width * 4);
+                                patch.Freeze();
+                                int px = captureMapL + (int)((long)cl.Left * captureMapW / outW);
+                                int py = captureMapT + (int)((long)cl.Top * captureMapH / outH);
+                                int pw = Math.Max(1, (int)((long)cl.Width * captureMapW / outW));
+                                int ph = Math.Max(1, (int)((long)cl.Height * captureMapH / outH));
+                                patches.Add((px, py, pw, ph, patch));
+                            }
+                            PushOverlayPatches(patches);
                             QueueLiveFrame(readyShot.Pixels, outW, outH);
                             pool.Enqueue(readyShot.Pixels);
                             if (ct.IsCancellationRequested) break;

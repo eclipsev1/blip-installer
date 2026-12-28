@@ -28,6 +28,7 @@ public partial class Main
     int liveFrames, liveW, liveH;
     Button liveCoverButton;
     TextBlock liveStatusText;
+    System.Windows.Forms.NotifyIcon liveTray;
     double coverL, coverT, coverW, coverH;
     bool coverSaved;
     [StructLayout(LayoutKind.Sequential)] struct CoverRect { public int Left, Top, Right, Bottom; }
@@ -44,6 +45,7 @@ public partial class Main
 
     Grid BuildLiveView()
     {
+        liveCoverButton = new Button { Visibility = Visibility.Collapsed };
         var root = new Grid { Background = paperBrush, Visibility = Visibility.Collapsed };
         liveRoot = root;
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(64) });
@@ -62,15 +64,6 @@ public partial class Main
         });
         head.Children.Add(brand);
         var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        liveCoverButton = new Button
-        {
-            Content = "Cover display", Height = 32, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 0, 8, 0),
-            FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = silverBrush, Background = Hex("#202225"),
-            BorderThickness = new Thickness(0), Cursor = Cursors.Hand, Focusable = false, Template = ButtonChrome(),
-            ToolTip = "Fill this display with the protected preview so screen shares (Discord, OBS, apps, recorders) see the masked view"
-        };
-        liveCoverButton.Click += (_, _) => ToggleCover();
-        tools.Children.Add(liveCoverButton);
         tools.Children.Add(FlatButton("–", "Minimize", () => WindowState = WindowState.Minimized));
         tools.Children.Add(FlatButton("✕", "Close", Close));
         Grid.SetColumn(tools, 1);
@@ -198,7 +191,39 @@ public partial class Main
         web.Visibility = Visibility.Collapsed;
         liveVisible = true;
         try { liveRoot.Focus(); } catch { }
+        StartScreenOverlay(CaptureSourceHandle);
+        ShowLiveTray();
+#if !CHECKUI
+        // The protected view is now drawn over the real screen; keep the preview window out of the way.
+        WindowState = WindowState.Minimized;
+#endif
         if (autoCover) { autoCover = false; EnterCover(); }
+    }
+    void ShowLiveTray()
+    {
+        try
+        {
+            if (liveTray == null)
+            {
+                liveTray = new System.Windows.Forms.NotifyIcon
+                {
+                    Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? System.Drawing.SystemIcons.Shield,
+                    Text = "Blip - Live protection active",
+                    Visible = true
+                };
+                var menu = new System.Windows.Forms.ContextMenuStrip();
+                menu.Items.Add("Open Blip", null, (_, _) => Dispatcher.BeginInvoke(new Action(() => { WindowState = WindowState.Normal; Activate(); })));
+                menu.Items.Add("Stop protection", null, (_, _) => Dispatcher.BeginInvoke(new Action(() => operation?.Cancel())));
+                liveTray.ContextMenuStrip = menu;
+                liveTray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(() => { WindowState = WindowState.Normal; Activate(); }));
+            }
+            liveTray.Visible = true;
+        }
+        catch { }
+    }
+    void HideLiveTray()
+    {
+        try { if (liveTray != null) { liveTray.Visible = false; liveTray.Dispose(); liveTray = null; } } catch { }
     }
     void ToggleCover() { if (liveCover) ExitCover(); else EnterCover(); }
     void EnterCover()
@@ -245,6 +270,8 @@ public partial class Main
     void HideLive()
     {
         if (liveCover) ExitCover();
+        StopScreenOverlay();
+        HideLiveTray();
         liveVisible = false;
         lock (liveGate) { liveNext = liveDraw = null; liveNextW = liveNextH = 0; liveDrawQueued = false; }
         if (liveRoot == null) return;

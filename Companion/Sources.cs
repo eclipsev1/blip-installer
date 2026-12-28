@@ -139,6 +139,8 @@ public partial class Main
         {
             throw new InvalidOperationException("Window unavailable. Restore it and refresh.");
         }
+        CaptureGeometry(display, handle, selected.Width, selected.Height);
+        CaptureSourceHandle = handle;
         return CaptureItem(handle, display);
     }
     [DllImport("combase.dll")] static extern int WindowsCreateString([MarshalAs(UnmanagedType.LPWStr)] string source, int length, out IntPtr handle);

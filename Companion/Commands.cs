@@ -10,28 +10,44 @@ public partial class Main
     static readonly string[] styles = { "blur", "pixelate", "solid" };
     bool commandExport;
 
-    string CopyCommand()
+    void LaunchHeadless()
     {
-        static string Quote(string value) => "'" + value.Replace("'", "''") + "'";
         var fields = string.Join(",", ids.Where((_, i) => on[i]));
+        var psi = new System.Diagnostics.ProcessStartInfo { UseShellExecute = false, CreateNoWindow = true };
         if (live)
         {
-            // Separate headless process: starts a protected full-display live view without the normal UI.
-            var liveCmd = "& " + Quote(Environment.ProcessPath) + " --app live --headless --hide " + Quote(fields.Length > 0 ? fields : "none") + " --style " + styles[style];
-            if (delay == 300) liveCmd += " --safe"; else liveCmd += " --instant";
-            return liveCmd;
+            // Independent headless screen-protection process; closing the normal Blip window does not affect it.
+            psi.FileName = Environment.ProcessPath;
+            psi.ArgumentList.Add("--app"); psi.ArgumentList.Add("live"); psi.ArgumentList.Add("--headless");
+            psi.ArgumentList.Add("--hide"); psi.ArgumentList.Add(fields.Length > 0 ? fields : "none");
+            psi.ArgumentList.Add("--style"); psi.ArgumentList.Add(styles[style]);
+            psi.ArgumentList.Add(delay == 300 ? "--safe" : "--instant");
         }
-        var file = input ?? "input.mp4";
-        var output = Path.ChangeExtension(file, null) + "-blip.mp4";
-        var cli = Path.Combine(Boot.Engine ?? AppContext.BaseDirectory, "BlipCli.exe");
-        var hide = new System.Collections.Generic.List<string>();
-        if (on[0] || on[1]) hide.Add("secrets");
-        if (on[2]) hide.Add("financial");
-        if (on[3]) hide.Add("personal");
-        if (on[4]) hide.Add("qr");
-        if (on[5]) hide.Add("street");
-        var cmd = "& " + Quote(cli) + " video " + Quote(file) + " " + Quote(output) + " --hide " + Quote(string.Join(",", hide)) + " --style " + Quote(styles[style]);
-        return cmd;
+        else
+        {
+            if (string.IsNullOrWhiteSpace(input) || !File.Exists(input))
+            {
+                Post("notice", "Open a video first."); return;
+            }
+            var output = Path.ChangeExtension(input, null) + "-blip.mp4";
+            var cli = Path.Combine(Boot.Engine ?? AppContext.BaseDirectory, "BlipCli.exe");
+            if (!File.Exists(cli))
+            {
+                Post("notice", "Headless engine is not downloaded yet. Reopen Blip once, then try again."); return;
+            }
+            var hide = new System.Collections.Generic.List<string>();
+            if (on[0] || on[1]) hide.Add("secrets");
+            if (on[2]) hide.Add("financial");
+            if (on[3]) hide.Add("personal");
+            if (on[4]) hide.Add("qr");
+            if (on[5]) hide.Add("street");
+            psi.FileName = cli;
+            psi.ArgumentList.Add("video"); psi.ArgumentList.Add(input); psi.ArgumentList.Add(output);
+            psi.ArgumentList.Add("--hide"); psi.ArgumentList.Add(string.Join(",", hide));
+            psi.ArgumentList.Add("--style"); psi.ArgumentList.Add(styles[style]);
+        }
+        try { System.Diagnostics.Process.Start(psi); }
+        catch (Exception ex) { Post("notice", "Could not start headless Blip: " + ex.Message); }
     }
 
     async Task ApplyCommand(string[] args)

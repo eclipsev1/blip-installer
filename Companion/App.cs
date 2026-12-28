@@ -135,7 +135,6 @@ public partial class Main : Window
                     choices = Discover();
                     var src = choices.Find(x => x.Device != null && x.Primary) ?? choices.Find(x => x.Device != null);
                     if (src == null) throw new Exception("No display available for headless live protection.");
-                    autoCover = true;
                     await StartLive(src.Key);
                     try { Close(); } catch { }
                 }
@@ -197,7 +196,7 @@ public partial class Main : Window
                 case "min": WindowState = WindowState.Minimized; return;
                 case "stop": operation?.Cancel(); return;
                 case "copy":
-                    Clipboard.SetText(CopyCommand()); Post("copy"); return;
+                    LaunchHeadless(); Post("headless"); return;
             }
             if (Locked || picking) return;
             if (name == "change")

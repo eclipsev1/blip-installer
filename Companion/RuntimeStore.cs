@@ -22,9 +22,9 @@ static class RuntimeStore
     static readonly string[] Files = {
         "Made23.Blip.dll", "blip_text_fast.dll", "blip_pareto_core.dll",
         "Microsoft.ML.OnnxRuntime.dll", "System.Numerics.Tensors.dll",
-        "dml/DirectML.dll", "dml/onnxruntime_dml.dll", "LICENSE", "THIRD_PARTY_NOTICES.txt",
-        "BlipCli.exe", "BlipCli.dll", "BlipCli.deps.json", "BlipCli.runtimeconfig.json"
+        "dml/DirectML.dll", "dml/onnxruntime_dml.dll", "LICENSE", "THIRD_PARTY_NOTICES.txt"
     };
+    static readonly string[] ExtraFiles = { "BlipCli.exe", "BlipCli.dll", "BlipCli.deps.json", "BlipCli.runtimeconfig.json" };
     record Entry(string rel, long bytes, string sha256);
     record Manifest(int schema_version, string app_name, Entry[] app_files, Entry[] models);
     static bool Valid(string id) => id != null && Regex.IsMatch(id, @"\A[0-9a-f]{40}\z");
@@ -35,7 +35,7 @@ static class RuntimeStore
     {
         if (m.schema_version != 1 || m.app_name != "Blip" || m.models.Length is < 1 or > 256)
             throw new InvalidDataException("Unsupported Blip release.");
-        var assets = Files.Select(name => m.app_files.Single(f => f.rel == name))
+        var assets = Files.Concat(ExtraFiles).Select(name => m.app_files.Single(f => f.rel == name))
             .Concat(m.models.Select(f => f with { rel = "models/" + f.rel })).ToArray();
         foreach (var f in assets)
         {
@@ -60,7 +60,11 @@ static class RuntimeStore
         try
         {
             var manifest = JsonSerializer.Deserialize<Manifest>(File.ReadAllText(Path.Combine(dir, "release_manifest.json")));
-            return Assets(manifest).All(f => Matches(Path.Combine(dir, f.rel), f));
+            if (manifest.schema_version != 1 || manifest.app_name != "Blip" || manifest.models.Length is < 1 or > 256) return false;
+            // ExtraFiles (headless BlipCli) are downloaded with new versions but never invalidate an existing verified core.
+            var required = Files.Select(name => manifest.app_files.Single(f => f.rel == name))
+                .Concat(manifest.models.Select(f => f with { rel = "models/" + f.rel }));
+            return required.All(f => Matches(Path.Combine(dir, f.rel), f));
         }
         catch { return false; }
     }
