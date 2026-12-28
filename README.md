@@ -10,7 +10,7 @@ The Windows app and installer are **open source** under [Apache 2.0](LICENSE). T
 
 ## Getting started
 
-Run setup on 64-bit Windows 10 (2004 or newer) or Windows 11. It installs for your account. Open **Blip Companion** from Start.
+Run setup on 64-bit Windows 10 (2004 or newer) or Windows 11. It installs for your account. Tick the box during setup if you want a desktop shortcut. Open **Blip Companion** from Start (or the shortcut).
 
 Setup gets the engine and models from [made23/Blip](https://huggingface.co/made23/Blip). It uses FFmpeg and FFprobe on your PATH or downloads the [Windows essentials build](https://github.com/GyanD/codexffmpeg/releases/tag/8.1) if they're missing. You'll also need [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 

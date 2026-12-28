@@ -18,17 +18,19 @@ static class Installer
     static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Blip");
     static readonly string Target = Path.Combine(Home, Product + ".exe");
     static readonly string Link = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), Product + ".lnk");
+    static readonly string DesktopLink = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Product + ".lnk");
     static bool IsInstalledCopy => string.Equals(Environment.ProcessPath, Target, StringComparison.OrdinalIgnoreCase);
 
     public static bool Dispatch(string[] args)
     {
         if (args.Contains("--uninstall") && IsInstalledCopy)
         {
-            if (MessageBox.Show("Remove Blip Companion and its Start menu shortcut? Your videos and downloaded models will stay on this PC.", Product, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            if (MessageBox.Show("Remove Blip Companion and its shortcuts? Your videos and downloaded models will stay on this PC.", Product, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             {
                 CheckClosed();
                 File.Move(Target, Target + ".old", true);
                 File.Delete(Link);
+                File.Delete(DesktopLink);
                 Registry.CurrentUser.DeleteSubKeyTree(Registration, false);
                 // This process owns the image until it exits. Delete just that file afterwards.
                 var path = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
@@ -64,7 +66,19 @@ static class Installer
         }
     }
 
-    static async Task Install(IProgress<Step> progress, CancellationToken token)
+    static void SaveShortcut(string path)
+    {
+        var folder = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
+        dynamic shortcut = shell.CreateShortcut(path);
+        shortcut.TargetPath = Target;
+        shortcut.WorkingDirectory = Home;
+        shortcut.IconLocation = Target + ",0";
+        shortcut.Save();
+    }
+
+    static async Task Install(IProgress<Step> progress, CancellationToken token, bool desktopShortcut)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) || !Environment.Is64BitOperatingSystem)
             throw new PlatformNotSupportedException("Blip needs 64-bit Windows 10 (2004) or newer.");
@@ -93,12 +107,8 @@ static class Installer
                 CheckClosed();
                 File.Move(temp, Target, true);
             }
-            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-            dynamic shortcut = shell.CreateShortcut(Link);
-            shortcut.TargetPath = Target;
-            shortcut.WorkingDirectory = Home;
-            shortcut.IconLocation = Target + ",0";
-            shortcut.Save();
+            SaveShortcut(Link);
+            if (desktopShortcut) SaveShortcut(DesktopLink);
             using var key = Registry.CurrentUser.CreateSubKey(Registration);
             key.SetValue("DisplayName", Product);
             key.SetValue("DisplayVersion", typeof(Installer).Assembly.GetName().Version.ToString(3));

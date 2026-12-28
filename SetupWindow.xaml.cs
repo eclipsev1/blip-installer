@@ -13,18 +13,21 @@ public record Step(string Label, double Percent);
 
 public partial class SetupWindow : Window
 {
-    readonly Func<IProgress<Step>, CancellationToken, Task> install;
+    readonly Func<IProgress<Step>, CancellationToken, bool, Task> install;
+    readonly bool showDesktopShortcutOption;
 
     CancellationTokenSource running;
     bool finished;
     public bool OpenRequested { get; private set; }
     static bool Motion => SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
 
-    public SetupWindow(Func<IProgress<Step>, CancellationToken, Task> install)
+    public SetupWindow(Func<IProgress<Step>, CancellationToken, bool, Task> install, bool showDesktopShortcutOption = true)
     {
         this.install = install;
+        this.showDesktopShortcutOption = showDesktopShortcutOption;
 
         InitializeComponent();
+        if (!showDesktopShortcutOption) DesktopShortcut.Visibility = Visibility.Collapsed;
         Lines.Source = Engraving(0);
         Loaded += (_, _) =>
         {
@@ -90,6 +93,8 @@ public partial class SetupWindow : Window
     {
         if (finished) { OpenRequested = true; Close(); return; }
         if (running != null) return;
+        bool desktopShortcut = DesktopShortcut.IsChecked == true;
+        DesktopShortcut.Visibility = Visibility.Collapsed;
         using var session = new CancellationTokenSource();
         running = session;
         Primary.Visibility = Visibility.Collapsed;
@@ -110,7 +115,7 @@ public partial class SetupWindow : Window
         try
         {
             var progress = new Progress<Step>(p => { if (running == session && !session.IsCancellationRequested) ShowProgress(p); });
-            await install(progress, session.Token);
+            await install(progress, session.Token, desktopShortcut);
             session.Token.ThrowIfCancellationRequested();
             finished = true;
             Heading.Text = "Blip is ready";
@@ -138,6 +143,7 @@ public partial class SetupWindow : Window
         {
             running = null;
             Back.IsEnabled = true;
+            if (!finished && showDesktopShortcutOption) DesktopShortcut.Visibility = Visibility.Visible;
             foreach (var dot in new[] { Dot1, Dot2, Dot3 }) dot.BeginAnimation(OpacityProperty, null);
         }
         Primary.Visibility = Visibility.Visible;

@@ -223,11 +223,11 @@ static class RuntimeStore
         var installed = Installed();
         if (installed == null || MissingTools)
         {
-            var dialog = new SetupWindow(async (progress, token) =>
+            var dialog = new SetupWindow(async (progress, token, _) =>
             {
                 installed = await Task.Run(() => Install(progress, token), token);
                 progress.Report(new("Ready", 100));
-            });
+            }, showDesktopShortcutOption: false);
             dialog.ShowDialog();
             return dialog.OpenRequested ? installed : null;
         }

@@ -65,6 +65,7 @@
      <StackPanel.RenderTransform><TranslateTransform x:Name="Shift"/></StackPanel.RenderTransform>
      <TextBlock x:Name="Heading" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="29" FontWeight="SemiBold" Text="Blip for Windows"/>
      <TextBlock x:Name="Body" Margin="0,7,0,0" LineHeight="22" FontSize="15" Foreground="#B1B6BD" TextWrapping="Wrap" Text="Get the engine and models from made23/Blip on Hugging Face.&#10;Blip checks for updates on launch and gets FFmpeg if needed."/>
+     <CheckBox x:Name="DesktopShortcut" Margin="0,12,0,0" Content="Create a desktop shortcut" Foreground="#E0E3E6" FontSize="14" VerticalContentAlignment="Center" Focusable="True" Cursor="Hand"/>
     </StackPanel>
     <Grid VerticalAlignment="Bottom" Height="42">
      <Grid x:Name="ProgressArea" Visibility="Collapsed" Margin="0,0,122,0">
